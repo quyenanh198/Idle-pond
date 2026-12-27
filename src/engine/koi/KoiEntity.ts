@@ -1,6 +1,13 @@
 import { Container, Graphics } from 'pixi.js';
 import type { KoiGenome, KoiRecord } from '../types';
 import { angleDiff, clamp, createRng, lerp, lerpColor } from '../utils/random';
+import { graphicsConfig } from '../config/graphicsConfig';
+import {
+  KOI_NUM_SEGMENTS,
+  KOI_SNOUT_UV_PAD,
+  KOI_WIDTH_PROFILE,
+} from './koiTexture';
+import { KoiMeshRenderer, type SpineNormalData } from './KoiMeshRenderer';
 
 interface SpineNode {
   x: number;
@@ -15,19 +22,15 @@ interface PatternSpot {
   colorKind: 'secondary' | 'accent';
 }
 
-const NUM_SEGMENTS = 14;
-
-// Sleeker, more graceful top-down butterfly-koi silhouette
-const WIDTH_PROFILE = [
-  0.32, 0.72, 0.96, 1.0, 0.94, 0.84, 0.71, 0.56, 0.43, 0.32, 0.23, 0.16, 0.12, 0.09,
-];
+const NUM_SEGMENTS = KOI_NUM_SEGMENTS;
+const WIDTH_PROFILE = KOI_WIDTH_PROFILE;
 
 /**
  * Upgraded procedural KoiEntity matching reference art:
  * - 14-segment graceful kinematic spine
+ * - Optional cached genome-texture deforming Mesh body (G2) with seamless Graphics fallback
  * - Long sweeping translucent butterfly/veil pectoral, pelvic & caudal fins
  *   with delicate radiating fin rays
- * - Rich 3D cylindrical flank shading & sunlit dorsal highlight ridge
  * - Periodic wake emission hook for trailing silvery swimming arcs
  */
 export class KoiEntity {
@@ -37,6 +40,11 @@ export class KoiEntity {
   private finsGraphics = new Graphics();
   private bodyGraphics = new Graphics();
   private highlightGraphics = new Graphics();
+  private meshRenderer: KoiMeshRenderer | null = null;
+  private normalsScratch: SpineNormalData[] = Array.from(
+    { length: NUM_SEGMENTS },
+    () => ({ nx: 0, ny: 1, tx: 1, ty: 0 }),
+  );
 
   record: KoiRecord;
   genome: KoiGenome;
@@ -90,11 +98,21 @@ export class KoiEntity {
     }
 
     this.container.label = `koi-${this.id}`;
-    this.container.addChild(
-      this.finsGraphics,
-      this.bodyGraphics,
-      this.highlightGraphics,
-    );
+    this.container.addChild(this.finsGraphics);
+
+    if (graphicsConfig.koiRenderer === 'mesh') {
+      try {
+        this.meshRenderer = new KoiMeshRenderer(this.genome);
+        this.container.addChild(this.meshRenderer.mesh);
+      } catch {
+        this.meshRenderer = null;
+        this.container.addChild(this.bodyGraphics);
+      }
+    } else {
+      this.container.addChild(this.bodyGraphics);
+    }
+
+    this.container.addChild(this.highlightGraphics);
   }
 
   private buildSpots(genome: KoiGenome): PatternSpot[] {
@@ -496,77 +514,101 @@ export class KoiEntity {
         .stroke({ color: 0xffffff, alpha: 0.22, width: 0.72 });
     }
 
-    // 3. Main rounded koi body with subtle 3D flank shading
-    body.moveTo(snoutX, snoutY);
-    for (let i = 0; i < NUM_SEGMENTS; i++) {
-      body.lineTo(leftPts[i].x, leftPts[i].y);
-    }
-    for (let i = NUM_SEGMENTS - 1; i >= 0; i--) {
-      body.lineTo(rightPts[i].x, rightPts[i].y);
-    }
-    body.closePath();
-    body.fill({ color: this.genome.baseColor, alpha: 0.99 });
+    // 3. Main koi body: deforming high-res cached Mesh (G2) or Graphics fallback
+    if (this.meshRenderer) {
+      for (let i = 0; i < NUM_SEGMENTS; i++) {
+        this.normalsScratch[i] = this.getSegmentNormal(i);
+      }
+      const snoutExtend = this.bodyLength * KOI_SNOUT_UV_PAD;
+      this.meshRenderer.updateFromSpine(
+        this.spine,
+        this.normalsScratch,
+        this.maxHalfWidth,
+        snoutExtend,
+      );
+    } else {
+      body.moveTo(snoutX, snoutY);
+      for (let i = 0; i < NUM_SEGMENTS; i++) {
+        body.lineTo(leftPts[i].x, leftPts[i].y);
+      }
+      for (let i = NUM_SEGMENTS - 1; i >= 0; i--) {
+        body.lineTo(rightPts[i].x, rightPts[i].y);
+      }
+      body.closePath();
+      body.fill({ color: this.genome.baseColor, alpha: 0.99 });
 
-    // Soft shaded outer rim for rounded cylindrical fish body depth
-    body.stroke({
-      color: lerpColor(this.genome.baseColor, 0x0a252c, 0.38),
-      alpha: 0.44,
-      width: 2.0,
-    });
+      body.stroke({
+        color: lerpColor(this.genome.baseColor, 0x0a252c, 0.38),
+        alpha: 0.44,
+        width: 2.0,
+      });
 
-    // Inner bright body core layer (3D volume)
-    body.moveTo(snoutX - headN.tx * 2, snoutY - headN.ty * 2);
-    for (let i = 0; i < NUM_SEGMENTS - 1; i++) {
-      const p = this.spine[i];
-      const { nx, ny } = this.getSegmentNormal(i);
-      const hw = WIDTH_PROFILE[i] * this.maxHalfWidth * 0.76;
-      body.lineTo(p.x + nx * hw, p.y + ny * hw);
-    }
-    for (let i = NUM_SEGMENTS - 2; i >= 0; i--) {
-      const p = this.spine[i];
-      const { nx, ny } = this.getSegmentNormal(i);
-      const hw = WIDTH_PROFILE[i] * this.maxHalfWidth * 0.76;
-      body.lineTo(p.x - nx * hw, p.y - ny * hw);
-    }
-    body.closePath();
-    body.fill({
-      color: lerpColor(this.genome.baseColor, 0xffffff, 0.14),
-      alpha: 0.55,
-    });
-
-    // 4. Organic genetics pattern spots tightly bounded inside body
-    for (const spot of this.spots) {
-      const pt = this.getSpinePoint(spot.segIndex);
-      const sx = pt.x + pt.nx * pt.halfW * spot.lateral;
-      const sy = pt.y + pt.ny * pt.halfW * spot.lateral;
-      const maxRy = Math.max(2, pt.halfW * 0.88 - Math.abs(spot.lateral) * pt.halfW * 0.65);
-      const ry = Math.min(maxRy, pt.halfW * spot.ryScale);
-      const rx = pt.halfW * spot.rxScale * 1.15;
-      const ang = Math.atan2(pt.ty, pt.tx);
-      const color =
-        spot.colorKind === 'secondary'
-          ? this.genome.secondaryColor
-          : this.genome.accentColor;
-
-      body.beginPath();
-      const steps = 12;
-      for (let k = 0; k <= steps; k++) {
-        const a = (k / steps) * Math.PI * 2;
-        const lx = Math.cos(a) * rx;
-        const ly = Math.sin(a) * ry;
-        const wx = sx + lx * Math.cos(ang) - ly * Math.sin(ang);
-        const wy = sy + lx * Math.sin(ang) + ly * Math.cos(ang);
-        if (k === 0) body.moveTo(wx, wy);
-        else body.lineTo(wx, wy);
+      body.moveTo(snoutX - headN.tx * 2, snoutY - headN.ty * 2);
+      for (let i = 0; i < NUM_SEGMENTS - 1; i++) {
+        const p = this.spine[i];
+        const { nx, ny } = this.getSegmentNormal(i);
+        const hw = WIDTH_PROFILE[i] * this.maxHalfWidth * 0.76;
+        body.lineTo(p.x + nx * hw, p.y + ny * hw);
+      }
+      for (let i = NUM_SEGMENTS - 2; i >= 0; i--) {
+        const p = this.spine[i];
+        const { nx, ny } = this.getSegmentNormal(i);
+        const hw = WIDTH_PROFILE[i] * this.maxHalfWidth * 0.76;
+        body.lineTo(p.x - nx * hw, p.y - ny * hw);
       }
       body.closePath();
       body.fill({
-        color,
-        alpha: this.genome.patternType === 'ogon' ? 0.36 : 0.94,
+        color: lerpColor(this.genome.baseColor, 0xffffff, 0.14),
+        alpha: 0.55,
       });
+
+      for (const spot of this.spots) {
+        const pt = this.getSpinePoint(spot.segIndex);
+        const sx = pt.x + pt.nx * pt.halfW * spot.lateral;
+        const sy = pt.y + pt.ny * pt.halfW * spot.lateral;
+        const maxRy = Math.max(2, pt.halfW * 0.88 - Math.abs(spot.lateral) * pt.halfW * 0.65);
+        const ry = Math.min(maxRy, pt.halfW * spot.ryScale);
+        const rx = pt.halfW * spot.rxScale * 1.15;
+        const ang = Math.atan2(pt.ty, pt.tx);
+        const color =
+          spot.colorKind === 'secondary'
+            ? this.genome.secondaryColor
+            : this.genome.accentColor;
+
+        body.beginPath();
+        const steps = 12;
+        for (let k = 0; k <= steps; k++) {
+          const a = (k / steps) * Math.PI * 2;
+          const lx = Math.cos(a) * rx;
+          const ly = Math.sin(a) * ry;
+          const wx = sx + lx * Math.cos(ang) - ly * Math.sin(ang);
+          const wy = sy + lx * Math.sin(ang) + ly * Math.cos(ang);
+          if (k === 0) body.moveTo(wx, wy);
+          else body.lineTo(wx, wy);
+        }
+        body.closePath();
+        body.fill({
+          color,
+          alpha: this.genome.patternType === 'ogon' ? 0.36 : 0.94,
+        });
+      }
+
+      // Glossy eyes (drawn into texture when Mesh is active)
+      const eyePt = this.getSpinePoint(1.1);
+      const eyeOffset = eyePt.halfW * 0.84;
+      const eyeR = Math.max(1.4, this.maxHalfWidth * 0.13);
+      for (const side of [-1, 1]) {
+        const ex = eyePt.x + eyePt.nx * eyeOffset * side;
+        const ey = eyePt.y + eyePt.ny * eyeOffset * side;
+        hi.circle(ex, ey, eyeR).fill({ color: 0x0b1216, alpha: 0.94 });
+        hi.circle(ex + eyePt.tx * eyeR * 0.3, ey + eyePt.ty * eyeR * 0.3, eyeR * 0.38).fill({
+          color: 0xffffff,
+          alpha: 0.72,
+        });
+      }
     }
 
-    // 5. Undulating translucent dorsal fin ridge along spine
+    // 4. Undulating translucent dorsal fin ridge along spine
     hi.moveTo(this.spine[4].x, this.spine[4].y);
     for (let i = 5; i <= 10; i++) {
       const p = this.spine[i];
@@ -581,30 +623,17 @@ export class KoiEntity {
       cap: 'round',
     });
 
-    // Sunlit glossy dorsal spine specular ridge
-    const sheenAlpha = 0.2 + this.genome.metallicSheen * 0.26;
-    hi.moveTo(this.spine[1].x, this.spine[1].y);
-    for (let i = 2; i <= 7; i++) {
-      hi.lineTo(this.spine[i].x, this.spine[i].y);
-    }
-    hi.stroke({
-      color: 0xffffff,
-      alpha: sheenAlpha,
-      width: Math.max(2.2, this.maxHalfWidth * 0.34),
-      cap: 'round',
-    });
-
-    // Tiny glossy eyes
-    const eyePt = this.getSpinePoint(1.1);
-    const eyeOffset = eyePt.halfW * 0.84;
-    const eyeR = Math.max(1.4, this.maxHalfWidth * 0.13);
-    for (const side of [-1, 1]) {
-      const ex = eyePt.x + eyePt.nx * eyeOffset * side;
-      const ey = eyePt.y + eyePt.ny * eyeOffset * side;
-      hi.circle(ex, ey, eyeR).fill({ color: 0x0b1216, alpha: 0.94 });
-      hi.circle(ex + eyePt.tx * eyeR * 0.3, ey + eyePt.ty * eyeR * 0.3, eyeR * 0.38).fill({
+    if (!this.meshRenderer) {
+      const sheenAlpha = 0.2 + this.genome.metallicSheen * 0.26;
+      hi.moveTo(this.spine[1].x, this.spine[1].y);
+      for (let i = 2; i <= 7; i++) {
+        hi.lineTo(this.spine[i].x, this.spine[i].y);
+      }
+      hi.stroke({
         color: 0xffffff,
-        alpha: 0.72,
+        alpha: sheenAlpha,
+        width: Math.max(2.2, this.maxHalfWidth * 0.34),
+        cap: 'round',
       });
     }
 
@@ -676,6 +705,8 @@ export class KoiEntity {
   }
 
   destroy(): void {
+    this.meshRenderer?.destroy();
+    this.meshRenderer = null;
     this.shadowGraphics.destroy();
     this.container.destroy({ children: true });
   }
