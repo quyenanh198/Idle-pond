@@ -2,7 +2,9 @@ import { Application, Container } from 'pixi.js';
 import { RiverbedLayer } from './layers/RiverbedLayer';
 import { CausticsLayer } from './layers/CausticsLayer';
 import { WaterSurfaceLayer } from './layers/WaterSurfaceLayer';
-import type { ActiveTool, TimeOfDay, WeatherMode } from './types';
+import { KoiManager } from './koi/KoiManager';
+import { createStarterKoiList } from './koi/koiGenetics';
+import type { ActiveTool, KoiRecord, TimeOfDay, WeatherMode } from './types';
 
 /**
  * Core PixiJS v8 Pond Engine.
@@ -20,6 +22,8 @@ export class PondEngine {
   readonly floatingLayer = new Container();
   readonly airborneLayer = new Container();
   readonly lightingLayer = new Container();
+
+  readonly koiManager: KoiManager;
 
   private width = window.innerWidth;
   private height = window.innerHeight;
@@ -47,6 +51,8 @@ export class PondEngine {
     this.floatingLayer.label = 'floating-layer';
     this.airborneLayer.label = 'airborne-layer';
     this.lightingLayer.label = 'lighting-layer';
+
+    this.koiManager = new KoiManager(this.shadowLayer, this.underwaterLayer);
 
     this.handleResizeBound = this.handleResize.bind(this);
     this.handlePointerDownBound = this.onPointerDown.bind(this);
@@ -91,6 +97,8 @@ export class PondEngine {
     this.riverbedLayerObj.resize(this.width, this.height);
     this.causticsLayerObj.resize(this.width, this.height);
     this.waterSurfaceLayerObj.resize(this.width, this.height);
+    this.koiManager.resize(this.width, this.height);
+    this.koiManager.syncRecords(createStarterKoiList());
 
     // Subtle welcome ripples on load
     this.waterSurfaceLayerObj.spawnRipple(this.width * 0.48, this.height * 0.5, 1.1);
@@ -136,6 +144,15 @@ export class PondEngine {
     return this.initialized ? this.app.canvas : null;
   }
 
+  syncKoi(records: KoiRecord[], flashNewIds?: Set<string>): void {
+    if (!this.initialized) return;
+    this.koiManager.syncRecords(records, flashNewIds);
+  }
+
+  setSelectedKoi(id: string | null): void {
+    this.koiManager.setSelectedKoi(id);
+  }
+
   spawnRipple(x: number, y: number, strength = 1, tint?: number): void {
     this.waterSurfaceLayerObj.spawnRipple(x, y, strength, tint);
   }
@@ -152,7 +169,10 @@ export class PondEngine {
     this.isPointerDown = true;
     const { x, y } = this.getCanvasPoint(e);
     if (this.activeTool === 'ripple') {
-      this.spawnRipple(x, y, 1.15);
+      const hitKoi = this.koiManager.hitTest(x, y);
+      this.koiManager.setSelectedKoi(hitKoi);
+      this.spawnRipple(x, y, hitKoi ? 0.9 : 1.15);
+      this.koiManager.attractToPoint(x, y, 320, 0.95);
     }
     this.lastDragRippleAt = performance.now();
   }
@@ -166,6 +186,7 @@ export class PondEngine {
     const { x, y } = this.getCanvasPoint(e);
     if (this.activeTool === 'ripple') {
       this.spawnRipple(x, y, 0.65);
+      this.koiManager.attractToPoint(x, y, 220, 0.55);
     }
   }
 
@@ -180,6 +201,7 @@ export class PondEngine {
     this.riverbedLayerObj.resize(this.width, this.height);
     this.causticsLayerObj.resize(this.width, this.height);
     this.waterSurfaceLayerObj.resize(this.width, this.height);
+    this.koiManager.resize(this.width, this.height);
   }
 
   private update(): void {
@@ -188,6 +210,7 @@ export class PondEngine {
 
     if (dt > 0) {
       this.causticsLayerObj.update(dt);
+      this.koiManager.update(dt);
       this.waterSurfaceLayerObj.update(dt);
 
       // Gentle occasional ambient breeze ripples
@@ -219,6 +242,7 @@ export class PondEngine {
       window.removeEventListener('pointercancel', this.handlePointerUpBound);
       window.removeEventListener('resize', this.handleResizeBound);
 
+      this.koiManager.destroy();
       this.riverbedLayerObj.destroy();
       this.causticsLayerObj.destroy();
       this.waterSurfaceLayerObj.destroy();
