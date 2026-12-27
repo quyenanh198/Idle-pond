@@ -6,6 +6,8 @@ import { TopBar } from './components/TopBar';
 import { BottomDock } from './components/BottomDock';
 import { KoiInspectDrawer } from './components/KoiInspectDrawer';
 import { ShopModal } from './components/ShopModal';
+import { BreedingModal } from './components/BreedingModal';
+import { FishCollectionModal } from './components/FishCollectionModal';
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -117,6 +119,8 @@ export default function App() {
           <KoiInspectDrawer />
           <BottomDock />
           <ShopModal />
+          <BreedingModal />
+          <FishCollectionModal />
         </>
       )}
 
