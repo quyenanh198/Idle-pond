@@ -44,6 +44,7 @@ export default function App() {
   const activeTool = usePondStore((s) => s.activeTool);
   const timeOfDay = usePondStore((s) => s.timeOfDay);
   const weather = usePondStore((s) => s.weather);
+  const pondTheme = usePondStore((s) => s.pondTheme);
   const audio = usePondStore((s) => s.audio);
   const zenMode = usePondStore((s) => s.zenMode);
   const photoMode = usePondStore((s) => s.photoMode);
@@ -125,6 +126,7 @@ export default function App() {
         engine.setTimeOfDay(s.timeOfDay);
         engine.setWeather(s.weather);
         engine.setActiveTool(s.activeTool);
+        void engine.setPondTheme(s.pondTheme);
       }
     });
 
@@ -174,6 +176,11 @@ export default function App() {
     engineRef.current?.setWeather(weather);
     audioRef.current?.setWeather(weather);
   }, [weather]);
+
+  useEffect(() => {
+    if (fixtureRef.current) return;
+    void engineRef.current?.setPondTheme(pondTheme);
+  }, [pondTheme]);
 
   useEffect(() => {
     audioRef.current?.setVolumes(audio);

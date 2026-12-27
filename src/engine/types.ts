@@ -68,3 +68,32 @@ export interface AudioVolumes {
   sfx: number;
   chimes: number;
 }
+
+export type PondThemeId =
+  | 'default'
+  | 'bg0'
+  | 'bg1'
+  | 'bg2'
+  | 'bg3'
+  | 'bg4'
+  | 'bg5'
+  | 'bg6';
+
+export interface PondThemeMeta {
+  id: PondThemeId;
+  label: string;
+  subtitle: string;
+  thumb: string;
+}
+
+export const POND_THEMES: PondThemeMeta[] = [
+  { id: 'default', label: 'Mặc Định', subtitle: 'Đáy động', thumb: '/art/zen-garden/bed.webp' },
+  { id: 'bg0', label: 'Zen Garden', subtitle: 'Vườn Thiền', thumb: '/art/zen-garden/bg0.webp' },
+  { id: 'bg1', label: 'Lotus Sanctuary', subtitle: 'Đầm Sen', thumb: '/art/zen-garden/bg1.webp' },
+  { id: 'bg2', label: 'Bamboo Forest', subtitle: 'Rừng Trúc', thumb: '/art/zen-garden/bg2.webp' },
+  { id: 'bg3', label: 'Moonlight Pond', subtitle: 'Hồ Trăng', thumb: '/art/zen-garden/bg3.webp' },
+  { id: 'bg4', label: 'Autumn Serenity', subtitle: 'Thu Vàng', thumb: '/art/zen-garden/bg4.webp' },
+  { id: 'bg5', label: 'Snow Garden', subtitle: 'Vườn Tuyết', thumb: '/art/zen-garden/bg5.webp' },
+  { id: 'bg6', label: 'Celestial Pond', subtitle: 'Ngân Hà', thumb: '/art/zen-garden/bg6.webp' },
+];
+

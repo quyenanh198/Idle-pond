@@ -1,23 +1,13 @@
-import {
-  Camera,
-  CloudRain,
-  Droplets,
-  Fish,
-  Moon,
-  Sun,
-  Sunrise,
-  Sunset,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import { VolumeX } from 'lucide-react';
 import { SHOP_LIMITS, usePondStore } from '../store/usePondStore';
 import type { TimeOfDay } from '../engine/types';
+import { ZenIcon, type ZenIconId } from './ZenIcon';
 
-const TIME_META: Record<TimeOfDay, { label: string; Icon: typeof Sun }> = {
-  morning: { label: 'Sáng', Icon: Sunrise },
-  noon: { label: 'Trưa', Icon: Sun },
-  sunset: { label: 'Hoàng hôn', Icon: Sunset },
-  night: { label: 'Đêm', Icon: Moon },
+const TIME_META: Record<TimeOfDay, { label: string; iconId: ZenIconId }> = {
+  morning: { label: 'Sáng', iconId: 'ui-sun' },
+  noon: { label: 'Trưa', iconId: 'ui-sun' },
+  sunset: { label: 'Hoàng hôn', iconId: 'ui-moon' },
+  night: { label: 'Đêm', iconId: 'ui-moon' },
 };
 
 export function TopBar() {
@@ -33,14 +23,14 @@ export function TopBar() {
   const setActiveModal = usePondStore((s) => s.setActiveModal);
   const setPhotoMode = usePondStore((s) => s.setPhotoMode);
 
-  const { label, Icon } = TIME_META[timeOfDay];
+  const { label, iconId } = TIME_META[timeOfDay];
 
   return (
     <header className="pointer-events-none fixed top-0 inset-x-0 z-20 flex items-center justify-between gap-2 px-3 py-3 sm:px-5 sm:py-4">
       {/* Left: Currency & Koi Count */}
       <div className="pointer-events-auto flex items-center gap-2">
         <div className="glass-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-medium text-teal-50 tabular-nums">
-          <Droplets className="w-4 h-4 text-cyan-300 shrink-0" />
+          <ZenIcon id="ui-dew" className="w-4 h-4 text-cyan-300 shrink-0" />
           <span>{dewDrops.toLocaleString('vi-VN')}</span>
           <span className="hidden sm:inline text-teal-100/70 font-normal">
             Giọt Sương
@@ -53,7 +43,7 @@ export function TopBar() {
           className="glass-pill glass-btn flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-medium text-stone-100 tabular-nums cursor-pointer"
           title="Xem đàn cá"
         >
-          <Fish className="w-4 h-4 text-amber-200 shrink-0" />
+          <ZenIcon id="ui-koi" className="w-4 h-4 text-amber-200 shrink-0" />
           <span>
             {koiCount}/{SHOP_LIMITS.maxKoi}
           </span>
@@ -68,7 +58,7 @@ export function TopBar() {
           className="glass-pill glass-btn flex items-center gap-1.5 rounded-full px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm text-stone-100 cursor-pointer"
           title="Đổi thời gian trong ngày"
         >
-          <Icon className="w-4 h-4 text-amber-200 shrink-0" />
+          <ZenIcon id={iconId} className="w-4 h-4 text-amber-200 shrink-0" />
           <span className="hidden md:inline">{label}</span>
         </button>
 
@@ -82,7 +72,7 @@ export function TopBar() {
           }`}
           title={weather === 'rain' ? 'Tắt mưa nhẹ' : 'Bật mưa nhẹ'}
         >
-          <CloudRain className="w-4 h-4 shrink-0" />
+          <ZenIcon id="ui-rain" className="w-4 h-4 shrink-0" />
           <span className="hidden md:inline">
             {weather === 'rain' ? 'Mưa' : 'Quang'}
           </span>
@@ -101,7 +91,7 @@ export function TopBar() {
           {audio.muted ? (
             <VolumeX className="w-4 h-4 text-rose-200" />
           ) : (
-            <Volume2 className="w-4 h-4 text-teal-100" />
+            <ZenIcon id="ui-audio" className="w-4 h-4 text-teal-100 shrink-0" />
           )}
         </button>
 
@@ -111,7 +101,7 @@ export function TopBar() {
           className="glass-pill glass-btn flex items-center justify-center rounded-full p-2 sm:px-3 sm:py-2 gap-1.5 text-xs sm:text-sm text-stone-100 cursor-pointer"
           title="Chế độ chụp ảnh"
         >
-          <Camera className="w-4 h-4 text-stone-100 shrink-0" />
+          <ZenIcon id="ui-camera" className="w-4 h-4 text-stone-100 shrink-0" />
           <span className="hidden md:inline">Chụp</span>
         </button>
       </div>

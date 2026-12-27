@@ -1,12 +1,5 @@
-import {
-  Dna,
-  EyeOff,
-  Fish,
-  Flower2,
-  Hand,
-  Sparkles,
-} from 'lucide-react';
 import { usePondStore } from '../store/usePondStore';
+import { ZenIcon } from './ZenIcon';
 
 export function BottomDock() {
   const activeTool = usePondStore((s) => s.activeTool);
@@ -30,7 +23,7 @@ export function BottomDock() {
           }`}
           title="Chạm nước tạo gợn sóng"
         >
-          <Hand className="w-4 h-4 shrink-0" />
+          <ZenIcon id="ui-ripple" className="w-4 h-4 shrink-0" />
           <span className="hidden sm:inline">Gợn sóng</span>
         </button>
 
@@ -44,7 +37,7 @@ export function BottomDock() {
           }`}
           title="Rải thức ăn cho đàn cá"
         >
-          <Sparkles className="w-4 h-4 shrink-0 text-amber-200" />
+          <ZenIcon id="ui-feed" className="w-4 h-4 shrink-0 text-amber-200" />
           <span>Cho ăn</span>
         </button>
 
@@ -59,7 +52,7 @@ export function BottomDock() {
               : 'text-stone-200/90 border border-transparent'
           }`}
         >
-          <Fish className="w-4 h-4 shrink-0" />
+          <ZenIcon id="ui-koi" className="w-4 h-4 shrink-0" />
           <span className="hidden sm:inline">Đàn cá</span>
         </button>
 
@@ -72,7 +65,7 @@ export function BottomDock() {
               : 'text-stone-200/90 border border-transparent'
           }`}
         >
-          <Dna className="w-4 h-4 shrink-0 text-rose-200" />
+          <ZenIcon id="ui-breed" className="w-4 h-4 shrink-0 text-rose-200" />
           <span className="hidden sm:inline">Lai tạo</span>
         </button>
 
@@ -85,7 +78,7 @@ export function BottomDock() {
               : 'text-stone-200/90 border border-transparent'
           }`}
         >
-          <Flower2 className="w-4 h-4 shrink-0 text-emerald-200" />
+          <ZenIcon id="ui-lotus" className="w-4 h-4 shrink-0 text-emerald-200" />
           <span className="hidden sm:inline">Trang trí</span>
         </button>
 
@@ -95,7 +88,7 @@ export function BottomDock() {
           className="glass-btn flex items-center justify-center rounded-full p-2 text-stone-200/80 border border-transparent cursor-pointer"
           title="Ẩn giao diện (Zen Mode)"
         >
-          <EyeOff className="w-4 h-4 shrink-0" />
+          <ZenIcon id="ui-hide" className="w-4 h-4 shrink-0" />
         </button>
       </div>
     </nav>

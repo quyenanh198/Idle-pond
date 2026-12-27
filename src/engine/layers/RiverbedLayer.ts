@@ -12,8 +12,11 @@ export class RiverbedLayer {
   readonly container = new Container();
   private sprite: Sprite | null = null;
   private texture: Texture | null = null;
+  private themeTexture: Texture | null = null;
   private decorGroup = new Container();
   private usingAtlas = false;
+  private lastW = 1280;
+  private lastH = 720;
 
   constructor() {
     this.container.label = 'riverbed-layer';
@@ -21,18 +24,58 @@ export class RiverbedLayer {
     this.container.addChild(this.decorGroup);
   }
 
+  setThemeBackground(tex: Texture | null): void {
+    this.themeTexture = tex;
+    this.resize(this.lastW, this.lastH);
+  }
+
+  private coverFitSprite(tex: Texture, w: number, h: number): void {
+    if (!this.sprite) {
+      this.sprite = new Sprite(tex);
+      this.container.addChildAt(this.sprite, 0);
+    } else {
+      this.sprite.texture = tex;
+    }
+    if (this.texture) {
+      this.texture.destroy(true);
+      this.texture = null;
+    }
+    const imgAspect = tex.width / Math.max(1, tex.height);
+    const viewAspect = w / Math.max(1, h);
+    if (viewAspect > imgAspect) {
+      this.sprite.width = w;
+      this.sprite.height = w / imgAspect;
+    } else {
+      this.sprite.height = h;
+      this.sprite.width = h * imgAspect;
+    }
+    this.sprite.anchor.set(0.5);
+    this.sprite.position.set(w * 0.5, h * 0.5);
+  }
+
   resize(width: number, height: number): void {
     const safeW = Math.max(320, Math.round(width));
     const safeH = Math.max(240, Math.round(height));
+    this.lastW = safeW;
+    this.lastH = safeH;
+
+    if (this.themeTexture) {
+      this.usingAtlas = true;
+      this.decorGroup.visible = false;
+      this.coverFitSprite(this.themeTexture, safeW, safeH);
+      return;
+    }
 
     const bedTex = zenGardenAtlas.getExtraTexture('bed');
     if (bedTex) {
       this.usingAtlas = true;
+      this.decorGroup.visible = true;
       this.renderAtlasScene(bedTex, safeW, safeH);
       return;
     }
 
     this.usingAtlas = false;
+    this.decorGroup.visible = true;
     this.decorGroup.removeChildren().forEach((c) => c.destroy());
 
     const scale = Math.min(1, 1600 / Math.max(safeW, safeH));
@@ -65,27 +108,7 @@ export class RiverbedLayer {
 
   private renderAtlasScene(bedTex: Texture, w: number, h: number): void {
     // 1. Cover-fit bed.webp seamlessly across desktop & mobile
-    if (!this.sprite) {
-      this.sprite = new Sprite(bedTex);
-      this.container.addChildAt(this.sprite, 0);
-    } else {
-      this.sprite.texture = bedTex;
-    }
-    if (this.texture) {
-      this.texture.destroy(true);
-      this.texture = null;
-    }
-    const imgAspect = bedTex.width / Math.max(1, bedTex.height);
-    const viewAspect = w / Math.max(1, h);
-    if (viewAspect > imgAspect) {
-      this.sprite.width = w;
-      this.sprite.height = w / imgAspect;
-    } else {
-      this.sprite.height = h;
-      this.sprite.width = h * imgAspect;
-    }
-    this.sprite.anchor.set(0.5);
-    this.sprite.position.set(w * 0.5, h * 0.5);
+    this.coverFitSprite(bedTex, w, h);
 
     // 2. Rebuild corner submerged weeds & mossy slate rocks cleanly for this viewport
     for (const child of this.decorGroup.removeChildren()) {

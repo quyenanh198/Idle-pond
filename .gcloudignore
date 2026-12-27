@@ -1,0 +1,17 @@
+.git/
+.gitignore
+.env*
+node_modules/
+src/
+art/
+docs/
+index.html
+vite.config.ts
+tsconfig*.json
+*.map
+*.d.ts
+*.tsbuildinfo
+.cache/
+.turbo/
+coverage/
+README.md

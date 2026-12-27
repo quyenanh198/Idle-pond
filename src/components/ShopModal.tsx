@@ -4,7 +4,7 @@ import {
   SHOP_PRICES,
   usePondStore,
 } from '../store/usePondStore';
-import type { PondDecorCounts } from '../engine/types';
+import { POND_THEMES, type PondDecorCounts } from '../engine/types';
 
 interface ShopModalProps {
   onHatchKoi?: (koiId: string) => void;
@@ -16,8 +16,10 @@ export function ShopModal({ onHatchKoi, onPurchaseChime }: ShopModalProps) {
   const dewDrops = usePondStore((s) => s.dewDrops);
   const koiCount = usePondStore((s) => s.koiList.length);
   const decor = usePondStore((s) => s.decor);
+  const pondTheme = usePondStore((s) => s.pondTheme);
 
   const setActiveModal = usePondStore((s) => s.setActiveModal);
+  const setPondTheme = usePondStore((s) => s.setPondTheme);
   const buyKoiEgg = usePondStore((s) => s.buyKoiEgg);
   const buyDecor = usePondStore((s) => s.buyDecor);
 
@@ -122,7 +124,48 @@ export function ShopModal({ onHatchKoi, onPurchaseChime }: ShopModalProps) {
           </div>
         </div>
 
-        <div className="mt-4 space-y-2.5 overflow-y-auto pond-scroll pr-1">
+        <div className="mt-3.5 overflow-y-auto pond-scroll pr-1 space-y-3.5">
+          {/* ART-10: 7 Pond Theme Switcher */}
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-teal-100/80 mb-2">
+              Khung Cảnh Hồ (7 Chủ Đề)
+            </h3>
+            <div className="grid grid-cols-4 gap-2">
+              {POND_THEMES.map((theme) => {
+                const active = pondTheme === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => {
+                      setPondTheme(theme.id);
+                      onPurchaseChime?.();
+                    }}
+                    className={`group relative rounded-xl overflow-hidden border text-left transition cursor-pointer ${
+                      active
+                        ? 'border-emerald-300 ring-2 ring-emerald-300/40'
+                        : 'border-white/15 hover:border-white/40'
+                    }`}
+                    title={`${theme.label} — ${theme.subtitle}`}
+                  >
+                    <img
+                      src={theme.thumb}
+                      alt={theme.label}
+                      className="w-full aspect-video object-cover block"
+                      loading="lazy"
+                    />
+                    <div className="px-1.5 py-1 bg-slate-950/75 text-[10px] leading-tight truncate">
+                      <span className={active ? 'text-emerald-200 font-semibold' : 'text-stone-200'}>
+                        {theme.subtitle}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
           {items.map((item) => {
             const isFull = item.current >= item.limit;
             const canAfford = dewDrops >= item.price && !isFull;
@@ -172,6 +215,7 @@ export function ShopModal({ onHatchKoi, onPurchaseChime }: ShopModalProps) {
               </div>
             );
           })}
+          </div>
         </div>
 
         <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center gap-2 text-xs text-stone-300/80">

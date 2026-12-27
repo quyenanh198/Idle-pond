@@ -98,6 +98,22 @@ class ZenGardenAtlasLoader {
     return this.extras.get(id) ?? null;
   }
 
+  async loadThemeBackground(id: string): Promise<Texture | null> {
+    if (!/^bg[0-6]$/.test(id)) return null;
+    const cached = this.extras.get(id);
+    if (cached) return cached;
+    try {
+      const tex = await Assets.load<Texture>(`${BASE_PATH}/${id}.webp`);
+      if (tex) {
+        this.extras.set(id, tex);
+        return tex;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
   getMaskFrame(id: string): MaskFrameEntry | null {
     if (!this.masksImg) return null;
     const def = this.maskDefs.get(id);

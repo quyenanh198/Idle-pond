@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { RippleEvent, TimeOfDay } from '../types';
 import { createRng, lerp } from '../utils/random';
+import { zenGardenAtlas } from '../assets/ZenGardenAtlas';
 
 interface CloudPuff {
   x: number;
@@ -12,6 +13,10 @@ interface CloudPuff {
   sprite: Sprite;
 }
 
+interface ActiveRipple extends RippleEvent {
+  sprite?: Sprite;
+}
+
 interface SwimWake {
   x: number;
   y: number;
@@ -20,6 +25,20 @@ interface SwimWake {
   maxRadius: number;
   alpha: number;
   spread: number;
+  sprite?: Sprite;
+}
+
+interface GlintSparkle {
+  x: number;
+  y: number;
+  nx: number;
+  ny: number;
+  phase: number;
+  speed: number;
+  baseScale: number;
+  baseAlpha: number;
+  frameIdx: number;
+  sprite: Sprite;
 }
 
 interface FloatingMapleLeaf {
@@ -47,6 +66,10 @@ interface CurrentRibbon {
 
 const MAX_RIPPLES = 95;
 const MAX_WAKES = 110;
+const RING_IDS = ['ring-1', 'ring-2', 'ring-3', 'ring-4'] as const;
+const RAIN_IDS = ['rain-1', 'rain-2', 'rain-3', 'rain-4'] as const;
+const WAKE_IDS = ['wake-1', 'wake-2', 'wake-3', 'wake-4'] as const;
+const GLINT_IDS = ['glint-1', 'glint-2', 'glint-3', 'glint-4'] as const;
 
 const CLOUD_TINT: Record<TimeOfDay, { tint: number; alphaScale: number }> = {
   morning: { tint: 0xfff5e8, alphaScale: 0.72 },
@@ -60,8 +83,7 @@ const CLOUD_TINT: Record<TimeOfDay, { tint: number; alphaScale: number }> = {
  * Renders:
  * - Soft drifting sky reflections
  * - Gentle flowing surface current shimmer ribbons (làn nước trôi nhẹ)
- * - Concentric interactive ripples with refraction troughs
- * - Delicate curved silvery wake arcs trailing behind swimming koi
+ * - ART-08 `water.png` ring/rain/wake/glint sprites when loaded (procedural fallback otherwise)
  * - Drifting Japanese red maple leaves with faint contact ripples
  */
 export class WaterSurfaceLayer {
@@ -71,11 +93,14 @@ export class WaterSurfaceLayer {
   private shimmerGraphics = new Graphics();
   private wakeGraphics = new Graphics();
   private rippleGraphics = new Graphics();
+  private waterSpriteGroup = new Container();
+  private glintGroup = new Container();
   private leavesContainer = new Container();
 
-  private ripples: RippleEvent[] = [];
+  private ripples: ActiveRipple[] = [];
   private wakes: SwimWake[] = [];
   private clouds: CloudPuff[] = [];
+  private glints: GlintSparkle[] = [];
   private leaves: FloatingMapleLeaf[] = [];
   private ribbons: CurrentRibbon[] = [];
 
@@ -86,16 +111,22 @@ export class WaterSurfaceLayer {
   private cloudAlphaScale = 1;
   private targetCloudAlphaScale = 1;
   private targetCloudTint = 0xdffcf5;
+  private rippleFrameCursor = 0;
+  private wakeFrameCursor = 0;
 
   constructor() {
     this.container.label = 'water-surface-layer';
     this.cloudContainer.label = 'cloud-reflections';
+    this.waterSpriteGroup.label = 'water-atlas-sprites';
+    this.glintGroup.label = 'water-glints';
     this.container.addChild(
       this.cloudContainer,
       this.currentGraphics,
       this.shimmerGraphics,
       this.wakeGraphics,
       this.rippleGraphics,
+      this.waterSpriteGroup,
+      this.glintGroup,
       this.leavesContainer,
     );
 
@@ -103,6 +134,47 @@ export class WaterSurfaceLayer {
     this.initClouds();
     this.initRibbons();
     this.initFloatingLeaves();
+    this.rebuildGlintsForAtlas();
+  }
+
+  rebuildGlintsForAtlas(): void {
+    for (const child of this.glintGroup.removeChildren()) {
+      child.destroy();
+    }
+    this.glints = [];
+
+    if (!zenGardenAtlas.getFrame(GLINT_IDS[0])) return;
+
+    const rng = createRng(51923);
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const frameIdx = i % GLINT_IDS.length;
+      const frame = zenGardenAtlas.getFrame(GLINT_IDS[frameIdx]);
+      if (!frame) continue;
+      const sprite = new Sprite(frame.texture);
+      sprite.anchor.set(frame.anchor[0], frame.anchor[1]);
+      sprite.blendMode = 'screen';
+      const nx = 0.08 + rng() * 0.84;
+      const ny = 0.08 + rng() * 0.84;
+      const baseScale = 0.28 + rng() * 0.26;
+      const baseAlpha = 0.14 + rng() * 0.16;
+      sprite.position.set(nx * this.width, ny * this.height);
+      sprite.scale.set(baseScale);
+      sprite.alpha = 0;
+      this.glintGroup.addChild(sprite);
+      this.glints.push({
+        x: nx * this.width,
+        y: ny * this.height,
+        nx,
+        ny,
+        phase: rng() * Math.PI * 2,
+        speed: 0.7 + rng() * 0.85,
+        baseScale,
+        baseAlpha,
+        frameIdx,
+        sprite,
+      });
+    }
   }
 
   private createSoftCloudTexture(): Texture {
@@ -268,6 +340,11 @@ export class WaterSurfaceLayer {
         leaf.y = (leaf.y / prevH) * this.height;
       }
     }
+    for (const gl of this.glints) {
+      gl.x = gl.nx * this.width;
+      gl.y = gl.ny * this.height;
+      gl.sprite.position.set(gl.x, gl.y);
+    }
   }
 
   spawnRipple(
@@ -277,9 +354,26 @@ export class WaterSurfaceLayer {
     tint = 0xe8fffb,
   ): void {
     if (this.ripples.length >= MAX_RIPPLES) {
-      this.ripples.shift();
+      const oldest = this.ripples.shift();
+      if (oldest?.sprite) {
+        this.waterSpriteGroup.removeChild(oldest.sprite);
+        oldest.sprite.destroy();
+      }
     }
     const clamped = Math.max(0.25, Math.min(2.2, strength));
+    const ids = clamped <= 0.45 ? RAIN_IDS : RING_IDS;
+    const frame = zenGardenAtlas.getFrame(ids[this.rippleFrameCursor++ % ids.length]);
+    let sprite: Sprite | undefined;
+    if (frame) {
+      sprite = new Sprite(frame.texture);
+      sprite.anchor.set(frame.anchor[0], frame.anchor[1]);
+      sprite.blendMode = 'screen';
+      sprite.tint = tint;
+      sprite.position.set(x, y);
+      sprite.rotation = Math.random() * Math.PI * 2;
+      this.waterSpriteGroup.addChild(sprite);
+    }
+
     this.ripples.push({
       x,
       y,
@@ -289,6 +383,7 @@ export class WaterSurfaceLayer {
       strength: clamped,
       speed: 44 + clamped * 26,
       tint,
+      sprite,
     });
   }
 
@@ -297,8 +392,24 @@ export class WaterSurfaceLayer {
    */
   spawnWake(x: number, y: number, angle: number, size = 1): void {
     if (this.wakes.length >= MAX_WAKES) {
-      this.wakes.shift();
+      const oldest = this.wakes.shift();
+      if (oldest?.sprite) {
+        this.waterSpriteGroup.removeChild(oldest.sprite);
+        oldest.sprite.destroy();
+      }
     }
+    const frame = zenGardenAtlas.getFrame(WAKE_IDS[this.wakeFrameCursor++ % WAKE_IDS.length]);
+    let sprite: Sprite | undefined;
+    if (frame) {
+      sprite = new Sprite(frame.texture);
+      sprite.anchor.set(frame.anchor[0], frame.anchor[1]);
+      sprite.blendMode = 'screen';
+      sprite.position.set(x, y);
+      // wake-1..4 flares downward (+Y); angle passed by KoiManager already points backward
+      sprite.rotation = angle - Math.PI / 2;
+      this.waterSpriteGroup.addChild(sprite);
+    }
+
     this.wakes.push({
       x,
       y,
@@ -307,6 +418,7 @@ export class WaterSurfaceLayer {
       maxRadius: 52 * size,
       alpha: 0.34,
       spread: 0.72 + Math.random() * 0.25,
+      sprite,
     });
   }
 
@@ -348,6 +460,17 @@ export class WaterSurfaceLayer {
       c.sprite.tint = this.targetCloudTint;
     }
 
+    // 1b. Subtle shimmering surface glints (ART-08)
+    for (const gl of this.glints) {
+      const tw = 0.5 + 0.5 * Math.sin(this.elapsed * gl.speed + gl.phase);
+      const driftX = Math.sin(this.elapsed * 0.25 + gl.phase) * 10;
+      const driftY = Math.cos(this.elapsed * 0.22 + gl.phase) * 6;
+      gl.sprite.position.set(gl.x + driftX, gl.y + driftY);
+      gl.sprite.alpha = Math.pow(tw, 2.2) * gl.baseAlpha * this.cloudAlphaScale;
+      gl.sprite.scale.set(gl.baseScale * (0.85 + tw * 0.28));
+      gl.sprite.tint = this.targetCloudTint;
+    }
+
     // 2. Subtle flowing water current ribbons (làn nước trôi nhẹ)
     this.currentGraphics.clear();
     for (const r of this.ribbons) {
@@ -377,17 +500,27 @@ export class WaterSurfaceLayer {
         });
     }
 
-    // 3. Delicate curved swimming wakes around koi (matches reference)
+    // 3. Swimming wakes around koi (ART-08 sprite or procedural arc fallback)
     this.wakeGraphics.clear();
     for (let i = this.wakes.length - 1; i >= 0; i--) {
       const w = this.wakes[i];
       w.radius += 22 * dt;
       const p = w.radius / w.maxRadius;
       if (p >= 1) {
+        if (w.sprite) {
+          this.waterSpriteGroup.removeChild(w.sprite);
+          w.sprite.destroy();
+        }
         this.wakes.splice(i, 1);
         continue;
       }
       const alpha = Math.pow(1 - p, 1.4) * w.alpha;
+      if (w.sprite) {
+        w.sprite.position.set(w.x, w.y);
+        w.sprite.scale.set(w.radius / 90);
+        w.sprite.alpha = Math.min(0.68, alpha * 1.15);
+        continue;
+      }
       const startA = w.angle - w.spread;
       const endA = w.angle + w.spread;
       // Left and right paired wake arcs trailing behind the fish
@@ -399,7 +532,7 @@ export class WaterSurfaceLayer {
         .stroke({ color: 0xe6fbf7, alpha: alpha * 0.85, width: Math.max(0.65, 1.45 - p * 0.85) });
     }
 
-    // 4. Concentric ripples
+    // 4. Concentric ripples (ART-08 sprite or procedural ring fallback)
     this.rippleGraphics.clear();
     this.shimmerGraphics.clear();
 
@@ -410,6 +543,10 @@ export class WaterSurfaceLayer {
       const progress = r.radius / r.maxRadius;
 
       if (progress >= 1) {
+        if (r.sprite) {
+          this.waterSpriteGroup.removeChild(r.sprite);
+          r.sprite.destroy();
+        }
         this.ripples.splice(i, 1);
         continue;
       }
@@ -419,7 +556,14 @@ export class WaterSurfaceLayer {
 
       this.shimmerGraphics
         .circle(r.x + 1.2, r.y + 1.5, Math.max(2, r.radius - strokeW * 1.2))
-        .stroke({ color: 0x052128, alpha: fade * 0.34, width: strokeW * 1.3 });
+        .stroke({ color: 0x052128, alpha: fade * (r.sprite ? 0.22 : 0.34), width: strokeW * 1.3 });
+
+      if (r.sprite) {
+        const s = (r.radius * 2.45) / 256;
+        r.sprite.scale.set(s);
+        r.sprite.alpha = Math.min(0.85, fade * 1.1);
+        continue;
+      }
 
       this.rippleGraphics
         .circle(r.x, r.y, r.radius)

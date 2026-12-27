@@ -35,6 +35,7 @@ import type {
   ActiveTool,
   KoiRecord,
   PondDecorCounts,
+  PondThemeId,
   TimeOfDay,
   WeatherMode,
 } from './types';
@@ -162,6 +163,7 @@ export class PondEngine {
       clearKoiBodyTextureCache();
       this.lotusLayer.rebuildForAtlas();
       this.shorelineLayer.rebuildForAtlas();
+      this.waterSurfaceLayerObj.rebuildGlintsForAtlas();
     }
 
     this.submergedContainer.addChild(
@@ -273,6 +275,19 @@ export class PondEngine {
   setWeather(weather: WeatherMode): void {
     this.weather = weather;
     this.weatherLayer.setWeather(weather);
+  }
+
+  private currentThemeReq = 0;
+
+  async setPondTheme(theme: PondThemeId): Promise<void> {
+    const reqId = ++this.currentThemeReq;
+    if (theme === 'default') {
+      this.riverbedLayerObj.setThemeBackground(null);
+      return;
+    }
+    const tex = await zenGardenAtlas.loadThemeBackground(theme);
+    if (this.destroyed || reqId !== this.currentThemeReq) return;
+    this.riverbedLayerObj.setThemeBackground(tex);
   }
 
   setTimeScale(scale: number): void {

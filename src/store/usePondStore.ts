@@ -14,6 +14,7 @@ import type {
   ModalType,
   PhotoFilter,
   PondDecorCounts,
+  PondThemeId,
   TimeOfDay,
   WeatherMode,
 } from '../engine/types';
@@ -44,6 +45,7 @@ interface SavedState {
   koiDex: KoiPatternType[];
   timeOfDay: TimeOfDay;
   weather: WeatherMode;
+  pondTheme: PondThemeId;
   audio: AudioVolumes;
 }
 
@@ -70,6 +72,7 @@ function loadInitialState(): SavedState {
     koiDex: Array.from(new Set(starterKoi.map((k) => k.genome.patternType))),
     timeOfDay: 'noon',
     weather: 'clear',
+    pondTheme: 'default',
     audio: DEFAULT_AUDIO,
   };
 
@@ -92,6 +95,7 @@ function loadInitialState(): SavedState {
       koiDex: Array.isArray(parsed.koiDex) ? parsed.koiDex : defaults.koiDex,
       timeOfDay: parsed.timeOfDay ?? defaults.timeOfDay,
       weather: parsed.weather ?? defaults.weather,
+      pondTheme: parsed.pondTheme ?? defaults.pondTheme,
       audio: { ...DEFAULT_AUDIO, ...(parsed.audio ?? {}) },
     };
   } catch {
@@ -132,6 +136,7 @@ export interface PondStoreState extends SavedState {
   setTimeOfDay: (time: TimeOfDay) => void;
   cycleTimeOfDay: () => void;
   toggleWeather: () => void;
+  setPondTheme: (theme: PondThemeId) => void;
   setPhotoMode: (enabled: boolean) => void;
   setPhotoTimeScale: (scale: 0 | 0.25 | 1) => void;
   setPhotoFilter: (filter: PhotoFilter) => void;
@@ -155,6 +160,7 @@ const saveSnapshot = (state: PondStoreState) => {
     koiDex: state.koiDex,
     timeOfDay: state.timeOfDay,
     weather: state.weather,
+    pondTheme: state.pondTheme,
     audio: state.audio,
   });
 };
@@ -252,6 +258,12 @@ export const usePondStore = create<PondStoreState>((set, get) => ({
       const weather: WeatherMode = state.weather === 'clear' ? 'rain' : 'clear';
       saveSnapshot({ ...state, weather });
       return { weather };
+    }),
+
+  setPondTheme: (pondTheme) =>
+    set((state) => {
+      saveSnapshot({ ...state, pondTheme });
+      return { pondTheme };
     }),
 
   setPhotoMode: (enabled) =>
