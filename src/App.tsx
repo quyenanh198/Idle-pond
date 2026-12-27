@@ -10,6 +10,10 @@ import { ShopModal } from './components/ShopModal';
 import { BreedingModal } from './components/BreedingModal';
 import { FishCollectionModal } from './components/FishCollectionModal';
 import { AudioPopover } from './components/AudioPopover';
+import {
+  PHOTO_FILTER_CSS,
+  PhotoModeOverlay,
+} from './components/PhotoModeOverlay';
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -26,6 +30,7 @@ export default function App() {
   const zenMode = usePondStore((s) => s.zenMode);
   const photoMode = usePondStore((s) => s.photoMode);
   const photoTimeScale = usePondStore((s) => s.photoTimeScale);
+  const photoFilter = usePondStore((s) => s.photoFilter);
   const lastHatchedKoiId = usePondStore((s) => s.lastHatchedKoiId);
   const toggleZenMode = usePondStore((s) => s.toggleZenMode);
   const clearLastHatched = usePondStore((s) => s.clearLastHatched);
@@ -144,6 +149,10 @@ export default function App() {
     <div className="relative w-full h-full overflow-hidden">
       <div
         ref={containerRef}
+        style={{
+          filter: photoMode ? PHOTO_FILTER_CSS[photoFilter] : 'none',
+          transition: 'filter 280ms ease',
+        }}
         className={`fixed inset-0 w-full h-full ${
           activeTool === 'feed' ? 'cursor-crosshair' : 'cursor-pointer'
         }`}
@@ -172,6 +181,11 @@ export default function App() {
           <span>Hiện UI</span>
         </button>
       )}
+
+      <PhotoModeOverlay
+        getCanvas={() => engineRef.current?.getCanvas() ?? null}
+        onShutterSound={playChime}
+      />
     </div>
   );
 }
