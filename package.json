@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:cloud": "tsc --noEmit && vite build --base=/pond/ --outDir cloud/dist/pond --emptyOutDir && cp cloud/_headers cloud/dist/_headers",
     "deploy:cloud": "npm run build:cloud && npx wrangler@4 deploy -c cloud/wrangler.jsonc",
+    "test:koi": "esbuild test/koi-genetics.ts --bundle --format=esm --platform=node --log-level=error | node --input-type=module",
     "preview": "vite preview",
     "start": "node server.mjs"
   },

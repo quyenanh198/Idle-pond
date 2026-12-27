@@ -7,25 +7,73 @@ export type ActiveTool = 'ripple' | 'feed';
 export type ModalType = 'fish' | 'breed' | 'shop' | 'audio' | null;
 
 export type KoiPatternType =
-  | 'kohaku'
-  | 'sanke'
-  | 'showa'
-  | 'tancho'
-  | 'ogon'
-  | 'asagi'
-  | 'utsuri';
+  | 'kohaku' | 'sanke' | 'showa'
+  | 'tancho' | 'tanchoSanke' | 'tanchoShowa'
+  | 'shiroBekko' | 'akaBekko' | 'kiBekko'
+  | 'utsuri' | 'hiUtsuri' | 'kiUtsuri'
+  | 'asagi' | 'shusui'
+  | 'koromo' | 'goshiki' | 'showaKoromo'
+  | 'ogon' | 'platinum' | 'orenji' | 'kinMatsuba' | 'ginMatsuba'
+  | 'hariwake' | 'sakuraOgon' | 'yamato' | 'kujaku' | 'ginBekko'
+  | 'kinShowa' | 'ginShiro' | 'kinKiUtsuri'
+  | 'shiroMuji' | 'benigoi' | 'kigoi' | 'kiKohaku' | 'chagoi' | 'soragoi' | 'ochiba'
+  | 'kumonryu' | 'beniKumonryu' | 'kikokuryu' | 'kinKikokuryu' | 'karasu';
+
+export type KoiGroup =
+  | 'gosanke' | 'tancho' | 'bekko' | 'utsurimono' | 'asagi' | 'koromo'
+  | 'hikariMuji' | 'hikariMoyo' | 'hikariUtsuri' | 'kawarimono';
+
+/** Copies of each gene a koi carries. */
+export type GeneCopies = 0 | 1 | 2;
+
+export interface KoiGenes {
+  /** 0 white, 1 red in patches, 2 red all over. */
+  red: GeneCopies;
+  /** Two copies turn red to yellow. */
+  yellow: GeneCopies;
+  /** Small black spots on the back. */
+  bekko: GeneCopies;
+  /** Large black bands that wrap the body and head. */
+  utsuri: GeneCopies;
+  metal: GeneCopies;
+  /** One copy nets the pattern (Koromo), two make an Asagi. */
+  net: GeneCopies;
+  /** Two copies leave the skin without scales (Doitsu). */
+  bare: GeneCopies;
+  /** Glittering scales. */
+  ginrin: GeneCopies;
+}
+
+/** Show qualities, 0 to 1. Young take after the average of their parents. */
+export interface KoiTraits {
+  /** Depth of the red or yellow. */
+  hi: number;
+  /** Depth of the black. */
+  sumi: number;
+  /** Purity of the white. */
+  white: number;
+  /** Sharpness of the pattern's edges. */
+  kiwa: number;
+  /** Lustre of the skin. */
+  skin: number;
+  /** Size and build. */
+  body: number;
+  /** How much of the body the red covers; not a quality in itself. */
+  cover: number;
+}
 
 export type KoiRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export type GrowthStage = 'fry' | 'juvenile' | 'adult';
 
 export interface KoiGenome {
-  baseColor: number;
-  secondaryColor: number;
-  accentColor: number;
+  /** The variety its genes show; see classify(). */
   patternType: KoiPatternType;
+  genes: KoiGenes;
+  traits: KoiTraits;
+  /** Red gathered into a single spot on the head. */
+  tancho: boolean;
   spotSeed: number;
-  metallicSheen: number; // 0..1
   finLength: number; // 0.85..1.45
   rarity: KoiRarity;
 }

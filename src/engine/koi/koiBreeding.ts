@@ -1,149 +1,108 @@
-import type {
-  KoiGenome,
-  KoiPatternType,
-  KoiRarity,
-  KoiRecord,
-} from '../types';
-import { clamp, lerp, lerpColor } from '../utils/random';
-import {
-  createKoiId,
-  generateKoiName,
-  KOI_BREEDS,
-} from './koiGenetics';
+import type { KoiGenes, KoiGenome, KoiPatternType, KoiRecord, KoiTraits } from '../types';
+import { clamp, lerp } from '../utils/random';
+import { asCopies, createKoiId, generateKoiName, makeGenome } from './koiGenetics';
+import { classify, LOCI, type Locus } from './koiVarieties';
+
+/** Young in one clutch. The breeder keeps one, as real breeders cull a brood for the best. */
+export const CLUTCH_SIZE = 4;
+
+/** Chance that a fry carries a gene neither parent had. */
+const MUTATION = 0.04;
+const MUTABLE: Locus[] = ['yellow', 'metal', 'net', 'bare', 'ginrin'];
 
 export interface BreedingOutcomeOdd {
   type: KoiPatternType;
-  chance: number; // 0..100
-  isMutation: boolean;
+  chance: number; // 0..1
 }
 
-const MUTATION_RECIPES: Array<{
-  a: KoiPatternType;
-  b: KoiPatternType;
-  result: KoiPatternType;
-  weight: number;
-}> = [
-  { a: 'kohaku', b: 'showa', result: 'tancho', weight: 18 },
-  { a: 'kohaku', b: 'showa', result: 'asagi', weight: 8 },
-  { a: 'kohaku', b: 'sanke', result: 'tancho', weight: 16 },
-  { a: 'tancho', b: 'ogon', result: 'asagi', weight: 14 },
-  { a: 'showa', b: 'utsuri', result: 'ogon', weight: 16 },
-  { a: 'sanke', b: 'utsuri', result: 'showa', weight: 20 },
-  { a: 'kohaku', b: 'ogon', result: 'tancho', weight: 14 },
-  { a: 'ogon', b: 'utsuri', result: 'asagi', weight: 14 },
-  { a: 'tancho', b: 'showa', result: 'asagi', weight: 12 },
-];
+export interface BreedingForecast {
+  varieties: BreedingOutcomeOdd[];
+  ginrin: number;
+  doitsu: number;
+}
 
-export function previewBreedingOdds(
-  parentA: KoiRecord,
-  parentB: KoiRecord,
-): BreedingOutcomeOdd[] {
-  const tA = parentA.genome.patternType;
-  const tB = parentB.genome.patternType;
-  const weights = new Map<KoiPatternType, { weight: number; isMutation: boolean }>();
+/** Chances of a fry getting 0, 1 or 2 copies: each parent passes on one of its two at random. */
+function copyOdds(a: number, b: number): [number, number, number] {
+  const p = a / 2;
+  const q = b / 2;
+  return [(1 - p) * (1 - q), p * (1 - q) + q * (1 - p), p * q];
+}
 
-  const add = (type: KoiPatternType, w: number, isMutation: boolean) => {
-    const existing = weights.get(type);
-    if (existing) {
-      existing.weight += w;
-      existing.isMutation = existing.isMutation && isMutation;
-    } else {
-      weights.set(type, { weight: w, isMutation });
+/** A lone head spot is luck, but likelier from parents with little red, and more so from Tancho. */
+function tanchoChance(a: KoiGenome, b: KoiGenome, cover: number): number {
+  return clamp(0.03 + (a.tancho ? 0.12 : 0) + (b.tancho ? 0.12 : 0) + Math.max(0, 0.4 - cover) * 0.6, 0, 0.45);
+}
+
+/** Exact odds from the parents' genes, leaving out rare mutations. */
+export function previewBreedingOdds(parentA: KoiRecord, parentB: KoiRecord): BreedingForecast {
+  const a = parentA.genome;
+  const b = parentB.genome;
+  const odds = LOCI.map((l) => copyOdds(a.genes[l], b.genes[l]));
+  const pTancho = tanchoChance(a, b, (a.traits.cover + b.traits.cover) / 2);
+  const varieties = new Map<KoiPatternType, number>();
+  const add = (type: KoiPatternType, p: number) => varieties.set(type, (varieties.get(type) ?? 0) + p);
+
+  const genes = {} as KoiGenes;
+  // Glitter shows in the name, not the variety, so it is counted apart.
+  const shown = LOCI.filter((l) => l !== 'ginrin');
+  const walk = (i: number, p: number) => {
+    if (p === 0) return;
+    if (i === shown.length) {
+      genes.ginrin = 0;
+      const plain = classify(genes, false);
+      const spotted = classify(genes, true);
+      add(plain, spotted === plain ? p : p * (1 - pTancho));
+      if (spotted !== plain) add(spotted, p * pTancho);
+      return;
+    }
+    const locus = shown[i];
+    for (const n of [0, 1, 2] as const) {
+      genes[locus] = n;
+      walk(i + 1, p * odds[LOCI.indexOf(locus)][n]);
     }
   };
-
-  // Direct inheritance from both parents
-  add(tA, 38, false);
-  add(tB, 38, false);
-
-  // Pair-specific mutation recipes
-  for (const r of MUTATION_RECIPES) {
-    if ((r.a === tA && r.b === tB) || (r.a === tB && r.b === tA)) {
-      add(r.result, r.weight, true);
-    }
-  }
-
-  // Always a gentle chance for rare golden Ogon / Asagi discovery
-  if (!weights.has('ogon')) add('ogon', 7, true);
-  if (!weights.has('asagi')) add('asagi', 4, true);
-
-  const total = Array.from(weights.values()).reduce((sum, v) => sum + v.weight, 0);
-  return Array.from(weights.entries())
-    .map(([type, v]) => ({
-      type,
-      chance: Math.round((v.weight / total) * 100),
-      isMutation: v.isMutation,
-    }))
-    .sort((a, b) => b.chance - a.chance);
-}
-
-function upgradeRarity(base: KoiRarity, sheen: number, finLength: number): KoiRarity {
-  const order: KoiRarity[] = ['common', 'rare', 'epic', 'legendary'];
-  let idx = order.indexOf(base);
-  if (sheen > 0.75) idx = Math.min(order.length - 1, idx + 1);
-  if (finLength > 1.28) idx = Math.min(order.length - 1, idx + 1);
-  return order[idx];
-}
-
-export function breedKoi(parentA: KoiRecord, parentB: KoiRecord): KoiRecord {
-  const odds = previewBreedingOdds(parentA, parentB);
-  const total = odds.reduce((sum, o) => sum + o.chance, 0);
-  let roll = Math.random() * total;
-  let chosenType = odds[0].type;
-
-  for (const o of odds) {
-    roll -= o.chance;
-    if (roll <= 0) {
-      chosenType = o.type;
-      break;
-    }
-  }
-
-  const breed = KOI_BREEDS[chosenType];
-  const blendFactor = 0.25 + Math.random() * 0.5;
-
-  // Inherit color traits gently around the chosen breed's iconic palette
-  const inheritedBase =
-    chosenType === parentA.genome.patternType || chosenType === parentB.genome.patternType
-      ? lerpColor(parentA.genome.baseColor, parentB.genome.baseColor, blendFactor)
-      : breed.sampleBase;
-  const inheritedSecondary =
-    chosenType === parentA.genome.patternType || chosenType === parentB.genome.patternType
-      ? lerpColor(parentA.genome.secondaryColor, parentB.genome.secondaryColor, blendFactor)
-      : breed.sampleSecondary;
-
-  const metallicSheen = clamp(
-    lerp(parentA.genome.metallicSheen, parentB.genome.metallicSheen, Math.random()) +
-      (Math.random() * 0.18 - 0.04) +
-      (chosenType === 'ogon' ? 0.35 : 0),
-    0,
-    1,
-  );
-  const finLength = clamp(
-    lerp(parentA.genome.finLength, parentB.genome.finLength, Math.random()) +
-      (Math.random() * 0.16 - 0.06),
-    0.85,
-    1.45,
-  );
-
-  const genome: KoiGenome = {
-    baseColor: inheritedBase,
-    secondaryColor: inheritedSecondary,
-    accentColor: breed.sampleAccent,
-    patternType: chosenType,
-    spotSeed: Math.floor(Math.random() * 1_000_000),
-    metallicSheen,
-    finLength,
-    rarity: upgradeRarity(breed.baseRarity, metallicSheen, finLength),
-  };
+  walk(0, 1);
 
   return {
+    varieties: [...varieties].map(([type, chance]) => ({ type, chance })).sort((x, y) => y.chance - x.chance),
+    ginrin: 1 - odds[LOCI.indexOf('ginrin')][0],
+    doitsu: odds[LOCI.indexOf('bare')][2],
+  };
+}
+
+const spread = () => Math.random() + Math.random() + Math.random() - 1.5; // about -1.5..1.5, mostly small
+
+export function breedGenome(a: KoiGenome, b: KoiGenome): KoiGenome {
+  const pass = (copies: number) => (Math.random() < copies / 2 ? 1 : 0);
+  const genes = Object.fromEntries(LOCI.map((l) => [l, asCopies(pass(a.genes[l]) + pass(b.genes[l]))])) as unknown as KoiGenes;
+  if (Math.random() < MUTATION) {
+    const locus = MUTABLE[Math.floor(Math.random() * MUTABLE.length)];
+    genes[locus] = asCopies(genes[locus] + 1);
+  }
+
+  const blend = (key: keyof KoiTraits) => lerp(a.traits[key], b.traits[key], 0.3 + Math.random() * 0.4) + spread() * 0.17;
+  const traits: KoiTraits = {
+    hi: clamp(blend('hi'), 0, 1),
+    sumi: clamp(blend('sumi'), 0, 1),
+    white: clamp(blend('white'), 0, 1),
+    kiwa: clamp(blend('kiwa'), 0, 1),
+    skin: clamp(blend('skin'), 0, 1),
+    body: clamp(blend('body'), 0, 1),
+    cover: clamp(blend('cover'), 0.12, 0.68),
+  };
+  const tancho = Math.random() < tanchoChance(a, b, (a.traits.cover + b.traits.cover) / 2);
+  const finLength = clamp(lerp(a.finLength, b.finLength, Math.random()) + spread() * 0.07, 0.85, 1.45);
+  return makeGenome(genes, traits, tancho, Math.floor(Math.random() * 1_000_000), finLength);
+}
+
+export function breedClutch(parentA: KoiRecord, parentB: KoiRecord): KoiRecord[] {
+  return Array.from({ length: CLUTCH_SIZE }, () => ({
     id: createKoiId(),
     name: generateKoiName(),
-    genome,
+    genome: breedGenome(parentA.genome, parentB.genome),
     growth: 0.32,
     bornAt: Date.now(),
-    parentIds: [parentA.id, parentB.id],
+    parentIds: [parentA.id, parentB.id] as [string, string],
     mealsEaten: 0,
-  };
+  }));
 }

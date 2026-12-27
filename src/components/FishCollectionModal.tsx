@@ -1,13 +1,24 @@
 import { useState } from 'react';
+import { genesOf, GROUPS, recipeHint, varietyName } from '../engine/koi/koiVarieties';
 import { BookOpen, Fish, Lock, X } from 'lucide-react';
 import { SHOP_LIMITS, usePondStore } from '../store/usePondStore';
 import {
   ALL_PATTERN_TYPES,
   getGrowthLabel,
   KOI_BREEDS,
+  koiScore,
+  makeGenome,
   RARITY_META,
 } from '../engine/koi/koiGenetics';
+import type { KoiPatternType } from '../engine/types';
 import { KoiSwatch } from './KoiSwatch';
+
+/** A fine example of a variety for its page in the Koi Dex. */
+const specimen = (type: KoiPatternType) => {
+  const tancho = KOI_BREEDS[type].group === 'tancho';
+  const traits = { hi: 0.85, sumi: 0.9, white: 0.9, kiwa: 0.85, skin: 0.8, body: 0.8, cover: tancho ? 0.15 : 0.5 };
+  return makeGenome(genesOf(type), traits, tancho, 505, 1.1);
+};
 
 export function FishCollectionModal() {
   const activeModal = usePondStore((s) => s.activeModal);
@@ -68,7 +79,6 @@ export function FishCollectionModal() {
         {tab === 'pond' ? (
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pond-scroll pr-1">
             {koiList.map((k) => {
-              const breed = KOI_BREEDS[k.genome.patternType];
               const rarity = RARITY_META[k.genome.rarity];
               return (
                 <button
@@ -93,7 +103,7 @@ export function FishCollectionModal() {
                       </span>
                     </div>
                     <div className="text-xs text-stone-300/85 truncate mt-0.5">
-                      {breed.label} · {getGrowthLabel(k.growth)}
+                      {varietyName(k.genome)} · {getGrowthLabel(k.growth)} · {koiScore(k.genome)} điểm
                     </div>
                     <div className="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden">
                       <div
@@ -107,57 +117,55 @@ export function FishCollectionModal() {
             })}
           </div>
         ) : (
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pond-scroll pr-1">
-            {ALL_PATTERN_TYPES.map((type) => {
-              const info = KOI_BREEDS[type];
-              const rarity = RARITY_META[info.baseRarity];
-              const unlocked = koiDex.includes(type);
+          <div className="mt-4 space-y-4 overflow-y-auto pond-scroll pr-1">
+            {GROUPS.map((group) => {
+              const types = ALL_PATTERN_TYPES.filter((t) => KOI_BREEDS[t].group === group.id);
               return (
-                <div
-                  key={type}
-                  className={`flex items-center gap-3 rounded-2xl border p-3 ${
-                    unlocked
-                      ? 'bg-white/6 border-white/12'
-                      : 'bg-white/3 border-white/6 opacity-65'
-                  }`}
-                >
-                  <div className="rounded-xl bg-teal-950/70 border border-white/10 p-1.5 shrink-0 flex items-center justify-center w-19 h-11">
-                    {unlocked ? (
-                      <KoiSwatch
-                        genome={{
-                          baseColor: info.sampleBase,
-                          secondaryColor: info.sampleSecondary,
-                          accentColor: info.sampleAccent,
-                          patternType: type,
-                          spotSeed: 1,
-                          metallicSheen: type === 'ogon' ? 0.9 : 0.2,
-                          finLength: 1,
-                          rarity: info.baseRarity,
-                        }}
-                        className="w-16 h-8"
-                      />
-                    ) : (
-                      <Lock className="w-5 h-5 text-stone-400" />
-                    )}
+                <section key={group.id}>
+                  <h3 className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-amber-100">
+                    {group.label}
+                    <span className="text-xs font-normal text-stone-300">{group.note}</span>
+                    <span className="ml-auto text-xs font-normal tabular-nums text-stone-300">
+                      {types.filter((t) => koiDex.includes(t)).length}/{types.length}
+                    </span>
+                  </h3>
+                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {types.map((type) => {
+                      const info = KOI_BREEDS[type];
+                      const rarity = RARITY_META[info.baseRarity];
+                      const unlocked = koiDex.includes(type);
+                      return (
+                        <div
+                          key={type}
+                          className={`flex items-center gap-3 rounded-2xl border p-3 ${
+                            unlocked ? 'bg-white/6 border-white/12' : 'bg-white/3 border-white/6'
+                          }`}
+                        >
+                          <div className="rounded-xl bg-teal-950/70 border border-white/10 p-1.5 shrink-0 flex items-center justify-center w-24 h-13">
+                            {unlocked ? (
+                              <KoiSwatch genome={specimen(type)} className="w-full h-auto" />
+                            ) : (
+                              <Lock className="w-5 h-5 text-stone-400" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h4 className={`text-sm font-semibold ${unlocked ? '' : 'text-stone-300'}`}>{info.label}</h4>
+                              <span
+                                className={`rounded-full border px-1.5 py-0.5 text-[10px] ${rarity.badgeBg} ${rarity.colorClass}`}
+                              >
+                                {rarity.label}
+                              </span>
+                            </div>
+                            <p className="text-xs text-stone-300 mt-0.5 leading-snug">
+                              {unlocked ? info.description : `Gợi ý lai: ${recipeHint(type)}`}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="text-sm font-semibold truncate">
-                        {unlocked ? info.label : 'Chưa khám phá'}
-                      </h3>
-                      <span
-                        className={`rounded-full border px-1.5 py-0.5 text-[10px] ${rarity.badgeBg} ${rarity.colorClass}`}
-                      >
-                        {rarity.label}
-                      </span>
-                    </div>
-                    <p className="text-xs text-stone-300/80 mt-0.5 leading-snug">
-                      {unlocked
-                        ? info.description
-                        : 'Lai tạo hoặc ấp trứng để mở khoá giống cá này.'}
-                    </p>
-                  </div>
-                </div>
+                </section>
               );
             })}
           </div>

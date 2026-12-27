@@ -1,8 +1,9 @@
 import { Container, Graphics } from 'pixi.js';
 import type { KoiGenome, KoiRecord } from '../types';
-import { angleDiff, clamp, createRng, lerp, lerpColor } from '../utils/random';
+import { angleDiff, clamp, lerp, lerpColor } from '../utils/random';
 import { graphicsConfig } from '../config/graphicsConfig';
 import { zenGardenAtlas } from '../assets/ZenGardenAtlas';
+import { layoutOf, lookOf, type Blob, type KoiLook } from './koiPattern';
 import { KOI_STRIDE, KOI_TURN_PER_BEAT, KoiFins, poseSpine, type FinRoot, type Swim } from './koiMotion';
 import {
   KOI_NUM_SEGMENTS,
@@ -21,7 +22,7 @@ interface PatternSpot {
   lateral: number;
   rxScale: number;
   ryScale: number;
-  colorKind: 'secondary' | 'accent';
+  colorKind: 'hi' | 'sumi';
 }
 
 const NUM_SEGMENTS = KOI_NUM_SEGMENTS;
@@ -60,6 +61,7 @@ export class KoiEntity {
 
   record: KoiRecord;
   genome: KoiGenome;
+  private look: KoiLook;
   spots: PatternSpot[] = [];
 
   x: number;
@@ -88,6 +90,7 @@ export class KoiEntity {
     this.id = record.id;
     this.record = record;
     this.genome = record.genome;
+    this.look = lookOf(this.genome);
     this.x = x;
     this.y = y;
     this.angle = angle;
@@ -133,7 +136,8 @@ export class KoiEntity {
   private initAtlasFins(): void {
     const finIdx = clamp(Math.round(((this.genome.finLength - 0.72) / 0.55) * 3) + 1, 1, 4);
     const suffix = `0${finIdx}`;
-    const tailPrefix = this.genome.patternType === 'ogon' ? 'gold-tail' : 'pearl-tail';
+    const { look } = this;
+    const tailPrefix = look.goldFins ? 'gold-tail' : 'pearl-tail';
     const tailEntry = zenGardenAtlas.getFrame(`${tailPrefix}-${suffix}`);
     const pecEntry = zenGardenAtlas.getFrame(`pectoral-${suffix}`);
 
@@ -142,122 +146,22 @@ export class KoiEntity {
     this.fins = new KoiFins(tailEntry, pecEntry);
     const { mesh } = this.fins.body;
     mesh.alpha = 0.88;
-    if (this.genome.patternType === 'ogon') mesh.tint = 0xfff0cc;
+    mesh.tint = look.goldFins ? 0xfff0cc : look.fin;
     this.container.addChild(mesh);
     this.shadowGraphics.addChild(this.fins.body.createShadow(SHADOW_COLOR));
   }
 
+  /** The pattern as plain ovals, for when the body cannot be drawn as a mesh. */
   private buildSpots(genome: KoiGenome): PatternSpot[] {
-    const rng = createRng(genome.spotSeed);
-    const spots: PatternSpot[] = [];
-
-    switch (genome.patternType) {
-      case 'tancho': {
-        spots.push({
-          segIndex: 1.55,
-          lateral: 0,
-          rxScale: 0.78,
-          ryScale: 0.72,
-          colorKind: 'secondary',
-        });
-        break;
-      }
-      case 'kohaku': {
-        const count = 3 + Math.floor(rng() * 3);
-        for (let i = 0; i < count; i++) {
-          const segIndex = 1.2 + (i / Math.max(1, count - 1)) * 9.0 + (rng() - 0.5) * 0.8;
-          spots.push({
-            segIndex: clamp(segIndex, 0.8, 11.2),
-            lateral: (rng() - 0.5) * 0.34,
-            rxScale: 1.05 + rng() * 0.48,
-            ryScale: 0.78 + rng() * 0.16,
-            colorKind: 'secondary',
-          });
-        }
-        break;
-      }
-      case 'sanke': {
-        const redCount = 3 + Math.floor(rng() * 2);
-        for (let i = 0; i < redCount; i++) {
-          spots.push({
-            segIndex: clamp(1.4 + i * 2.8 + (rng() - 0.5) * 0.7, 0.9, 11.0),
-            lateral: (rng() - 0.5) * 0.3,
-            rxScale: 1.02 + rng() * 0.4,
-            ryScale: 0.74 + rng() * 0.18,
-            colorKind: 'secondary',
-          });
-        }
-        const sumiCount = 3 + Math.floor(rng() * 3);
-        for (let i = 0; i < sumiCount; i++) {
-          spots.push({
-            segIndex: 1.9 + rng() * 9.2,
-            lateral: (rng() - 0.5) * 0.48,
-            rxScale: 0.45 + rng() * 0.28,
-            ryScale: 0.38 + rng() * 0.22,
-            colorKind: 'accent',
-          });
-        }
-        break;
-      }
-      case 'showa': {
-        const redCount = 2 + Math.floor(rng() * 3);
-        for (let i = 0; i < redCount; i++) {
-          spots.push({
-            segIndex: clamp(1.5 + i * 3.0 + (rng() - 0.5) * 0.8, 1.0, 10.8),
-            lateral: (rng() - 0.5) * 0.32,
-            rxScale: 1.08 + rng() * 0.45,
-            ryScale: 0.78 + rng() * 0.16,
-            colorKind: 'secondary',
-          });
-        }
-        const whiteCount = 2 + Math.floor(rng() * 2);
-        for (let i = 0; i < whiteCount; i++) {
-          spots.push({
-            segIndex: 2.2 + rng() * 8.0,
-            lateral: (rng() - 0.5) * 0.36,
-            rxScale: 0.62 + rng() * 0.32,
-            ryScale: 0.52 + rng() * 0.22,
-            colorKind: 'accent',
-          });
-        }
-        break;
-      }
-      case 'utsuri': {
-        const bandCount = 4 + Math.floor(rng() * 2);
-        for (let i = 0; i < bandCount; i++) {
-          spots.push({
-            segIndex: clamp(1.4 + i * 2.2 + (rng() - 0.5) * 0.5, 0.9, 11.4),
-            lateral: (rng() - 0.5) * 0.36,
-            rxScale: 0.88 + rng() * 0.38,
-            ryScale: 0.74 + rng() * 0.18,
-            colorKind: 'secondary',
-          });
-        }
-        break;
-      }
-      case 'ogon': {
-        for (let i = 0; i < 5; i++) {
-          spots.push({
-            segIndex: 1.8 + i * 2.2,
-            lateral: 0,
-            rxScale: 0.85,
-            ryScale: 0.5,
-            colorKind: 'secondary',
-          });
-        }
-        break;
-      }
-      case 'asagi': {
-        spots.push({ segIndex: 2.6, lateral: 0.34, rxScale: 0.95, ryScale: 0.42, colorKind: 'secondary' });
-        spots.push({ segIndex: 2.6, lateral: -0.34, rxScale: 0.95, ryScale: 0.42, colorKind: 'secondary' });
-        spots.push({ segIndex: 6.4, lateral: 0.3, rxScale: 1.0, ryScale: 0.38, colorKind: 'secondary' });
-        spots.push({ segIndex: 6.4, lateral: -0.3, rxScale: 1.0, ryScale: 0.38, colorKind: 'secondary' });
-        spots.push({ segIndex: 4.0, lateral: 0, rxScale: 1.55, ryScale: 0.48, colorKind: 'accent' });
-        break;
-      }
-    }
-
-    return spots;
+    const layout = layoutOf(genome);
+    const spot = (b: Blob, colorKind: PatternSpot['colorKind']): PatternSpot => ({
+      segIndex: b.s,
+      lateral: b.v * 0.5,
+      rxScale: b.r * 0.7,
+      ryScale: Math.min(0.95, b.w),
+      colorKind,
+    });
+    return [...layout.hi.map((b) => spot(b, 'hi')), ...layout.sumi.map((b) => spot(b, 'sumi'))];
   }
 
   updateRecord(record: KoiRecord): void {
@@ -266,7 +170,7 @@ export class KoiEntity {
   }
 
   private updateDimensions(): void {
-    const scale = 0.58 + this.record.growth * 0.56;
+    const scale = (0.58 + this.record.growth * 0.56) * (0.94 + 0.12 * this.genome.traits.body);
     this.bodyLength = 82 * scale;
     this.maxHalfWidth = 14.5 * scale;
   }
@@ -426,13 +330,7 @@ export class KoiEntity {
     }
 
     // 2. Flowing translucent butterfly-koi veil fins (ART-06 sprites or procedural fallback)
-    const isGold = this.genome.patternType === 'ogon';
-    const isAsagi = this.genome.patternType === 'asagi';
-    const finBaseColor = isGold
-      ? lerpColor(this.genome.baseColor, 0xfff3c4, 0.52)
-      : isAsagi
-        ? lerpColor(this.genome.secondaryColor, 0xffffff, 0.36)
-        : 0xf4f9fa;
+    const finBaseColor = lerpColor(this.look.fin, 0xf4f9fa, 0.3);
     const finScale = Math.max(1.08, this.genome.finLength * 1.18);
     const flutter = Math.sin(this.swimPhase * 0.85 + 0.4) * 0.14;
     const pec = this.getSpinePoint(3.0);
@@ -613,10 +511,10 @@ export class KoiEntity {
         body.lineTo(rightPts[i].x, rightPts[i].y);
       }
       body.closePath();
-      body.fill({ color: this.genome.baseColor, alpha: 0.99 });
+      body.fill({ color: this.look.ground, alpha: 0.99 });
 
       body.stroke({
-        color: lerpColor(this.genome.baseColor, 0x0a252c, 0.38),
+        color: lerpColor(this.look.ground, 0x0a252c, 0.38),
         alpha: 0.44,
         width: 2.0,
       });
@@ -636,7 +534,7 @@ export class KoiEntity {
       }
       body.closePath();
       body.fill({
-        color: lerpColor(this.genome.baseColor, 0xffffff, 0.14),
+        color: lerpColor(this.look.ground, 0xffffff, 0.14),
         alpha: 0.55,
       });
 
@@ -649,9 +547,7 @@ export class KoiEntity {
         const rx = pt.halfW * spot.rxScale * 1.15;
         const ang = Math.atan2(pt.ty, pt.tx);
         const color =
-          spot.colorKind === 'secondary'
-            ? this.genome.secondaryColor
-            : this.genome.accentColor;
+          spot.colorKind === 'hi' ? this.look.hi : this.look.sumi;
 
         body.beginPath();
         const steps = 12;
@@ -667,7 +563,7 @@ export class KoiEntity {
         body.closePath();
         body.fill({
           color,
-          alpha: this.genome.patternType === 'ogon' ? 0.36 : 0.94,
+          alpha: 0.94,
         });
       }
 
@@ -702,7 +598,7 @@ export class KoiEntity {
     });
 
     if (!this.meshRenderer) {
-      const sheenAlpha = 0.2 + this.genome.metallicSheen * 0.26;
+      const sheenAlpha = 0.2 + this.genome.traits.skin * 0.26;
       hi.moveTo(this.spine[1].x, this.spine[1].y);
       for (let i = 2; i <= 7; i++) {
         hi.lineTo(this.spine[i].x, this.spine[i].y);
@@ -730,7 +626,7 @@ export class KoiEntity {
           barbelX + headN.tx * wLen * 0.16 + headN.nx * wLen * 1.15 * side,
           barbelY + headN.ty * wLen * 0.16 + headN.ny * wLen * 1.15 * side,
         )
-        .stroke({ color: this.genome.baseColor, alpha: 0.72, width: 1.05 });
+        .stroke({ color: this.look.ground, alpha: 0.72, width: 1.05 });
     }
 
     // Selection or breeding shimmer ring

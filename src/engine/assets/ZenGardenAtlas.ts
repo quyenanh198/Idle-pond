@@ -41,15 +41,6 @@ export interface AtlasFrameEntry {
   usage?: 'pigment' | 'sheen';
 }
 
-export interface MaskFrameEntry {
-  img: HTMLImageElement;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  usage: 'pigment' | 'sheen';
-}
-
 const BASE_PATH = `${import.meta.env.BASE_URL}art/zen-garden`;
 
 const GAMEPLAY_SHEETS = new Set([
@@ -62,16 +53,6 @@ const GAMEPLAY_SHEETS = new Set([
   'water.png',
 ]);
 
-function loadHtmlImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-
 /**
  * Loads ChatGPT's Zen Garden 1.0 atlas pack (`art/zen-garden/manifest.json`)
  * and exposes sliced PixiJS v8 Textures + 2D-canvas mask slices.
@@ -81,8 +62,6 @@ class ZenGardenAtlasLoader {
   private manifest: ZenGardenManifest | null = null;
   private frames = new Map<string, AtlasFrameEntry>();
   private extras = new Map<string, Texture>();
-  private masksImg: HTMLImageElement | null = null;
-  private maskDefs = new Map<string, ManifestFrame>();
   private loaded = false;
   private loadPromise: Promise<boolean> | null = null;
 
@@ -114,21 +93,6 @@ class ZenGardenAtlasLoader {
     }
   }
 
-  getMaskFrame(id: string): MaskFrameEntry | null {
-    if (!this.masksImg) return null;
-    const def = this.maskDefs.get(id);
-    if (!def) return null;
-    const [x, y, w, h] = def.frame;
-    return {
-      img: this.masksImg,
-      x,
-      y,
-      w,
-      h,
-      usage: def.usage ?? 'pigment',
-    };
-  }
-
   load(): Promise<boolean> {
     if (this.loadPromise) return this.loadPromise;
     this.loadPromise = this.doLoad();
@@ -142,28 +106,18 @@ class ZenGardenAtlasLoader {
       const manifest = (await res.json()) as ZenGardenManifest;
       this.manifest = manifest;
 
-      // Record mask frame coordinates for 2D canvas koi texture compositing
-      const maskSheet = manifest.atlas.find((s) => s.file === 'masks.png');
-      if (maskSheet) {
-        for (const f of maskSheet.frames) {
-          this.maskDefs.set(f.id, f);
-        }
-      }
-
-      // Load masks.png + core gameplay sheets + bed.webp in parallel
+      // Load core gameplay sheets + bed.webp in parallel
       const sheetEntries = manifest.atlas.filter((s) =>
         GAMEPLAY_SHEETS.has(s.file),
       );
 
-      const [masksImg, bedTex, ...sheetTextures] = await Promise.all([
-        maskSheet ? loadHtmlImage(`${BASE_PATH}/masks.png`) : Promise.resolve(null),
+      const [bedTex, ...sheetTextures] = await Promise.all([
         Assets.load<Texture>(`${BASE_PATH}/bed.webp`).catch(() => null),
         ...sheetEntries.map((s) =>
           Assets.load<Texture>(`${BASE_PATH}/${s.file}`).catch(() => null),
         ),
       ]);
 
-      this.masksImg = masksImg;
       if (bedTex) {
         this.extras.set('bed', bedTex);
       }

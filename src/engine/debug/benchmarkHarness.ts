@@ -79,7 +79,7 @@ export function buildFixture(id: FixtureId): PondFixture {
     };
   }
 
-  // S2 / S3 / S4 share 18 deterministic koi covering all 7 breeds + max decor
+  // S2 / S3 / S4 share 18 deterministic koi of the first 18 varieties + max decor
   const koiList: KoiRecord[] = Array.from({ length: 18 }, (_, i) => {
     const patternType = ALL_PATTERN_TYPES[i % ALL_PATTERN_TYPES.length];
     return {

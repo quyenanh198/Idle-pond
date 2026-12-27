@@ -5,7 +5,9 @@ import {
   generateKoiName,
   generateRandomGenome,
   RARITY_META,
+  upgradeKoiRecord,
 } from '../engine/koi/koiGenetics';
+import { breedClutch } from '../engine/koi/koiBreeding';
 import { loadSave, storeSave } from './cloudSave';
 import type {
   ActiveTool,
@@ -42,6 +44,8 @@ interface SavedState {
   koiList: KoiRecord[];
   decor: PondDecorCounts;
   koiDex: KoiPatternType[];
+  /** Fry waiting for the player to choose one. */
+  clutch: KoiRecord[];
   timeOfDay: TimeOfDay;
   weather: WeatherMode;
   pondTheme: PondThemeId;
@@ -69,6 +73,7 @@ function loadInitialState(): SavedState {
       butterflyCount: 3,
     },
     koiDex: Array.from(new Set(starterKoi.map((k) => k.genome.patternType))),
+    clutch: [],
     timeOfDay: 'noon',
     weather: 'clear',
     pondTheme: 'default',
@@ -82,7 +87,7 @@ function loadInitialState(): SavedState {
     }
     return {
       dewDrops: typeof parsed.dewDrops === 'number' ? parsed.dewDrops : defaults.dewDrops,
-      koiList: parsed.koiList,
+      koiList: parsed.koiList.map(upgradeKoiRecord),
       decor: {
         lotusCount: parsed.decor?.lotusCount ?? defaults.decor.lotusCount,
         turtleCount: parsed.decor?.turtleCount ?? defaults.decor.turtleCount,
@@ -90,6 +95,7 @@ function loadInitialState(): SavedState {
         butterflyCount: parsed.decor?.butterflyCount ?? defaults.decor.butterflyCount,
       },
       koiDex: Array.isArray(parsed.koiDex) ? parsed.koiDex : defaults.koiDex,
+      clutch: Array.isArray(parsed.clutch) ? parsed.clutch.map(upgradeKoiRecord) : [],
       timeOfDay: parsed.timeOfDay ?? defaults.timeOfDay,
       weather: parsed.weather ?? defaults.weather,
       pondTheme: parsed.pondTheme ?? defaults.pondTheme,
@@ -118,7 +124,10 @@ export interface PondStoreState extends SavedState {
   recordKoiMeal: (koiId: string) => number;
   selectKoi: (id: string | null) => void;
   renameKoi: (id: string, name: string) => void;
-  addKoiRecord: (record: KoiRecord) => void;
+  /** Pays for a clutch and lays it; false when it cannot be paid for. */
+  layClutch: (parentA: KoiRecord, parentB: KoiRecord) => boolean;
+  /** Keeps one fry of the clutch and lets the others go. */
+  keepFry: (id: string) => void;
   setActiveTool: (tool: ActiveTool) => void;
   setActiveModal: (modal: ModalType) => void;
   toggleZenMode: () => void;
@@ -147,6 +156,7 @@ const saveSnapshot = (state: PondStoreState) => {
     koiList: state.koiList,
     decor: state.decor,
     koiDex: state.koiDex,
+    clutch: state.clutch,
     timeOfDay: state.timeOfDay,
     weather: state.weather,
     pondTheme: state.pondTheme,
@@ -214,15 +224,29 @@ export const usePondStore = create<PondStoreState>((set, get) => ({
       return { koiList };
     }),
 
-  addKoiRecord: (record) =>
+  layClutch: (parentA, parentB) => {
+    const state = get();
+    if (state.clutch.length || state.dewDrops < SHOP_PRICES.breed || state.koiList.length >= SHOP_LIMITS.maxKoi) return false;
+    const next = { dewDrops: state.dewDrops - SHOP_PRICES.breed, clutch: breedClutch(parentA, parentB) };
+    saveSnapshot({ ...state, ...next });
+    set(next);
+    return true;
+  },
+
+  keepFry: (id) =>
     set((state) => {
-      const koiList = [...state.koiList, record];
-      const koiDex = state.koiDex.includes(record.genome.patternType)
-        ? state.koiDex
-        : [...state.koiDex, record.genome.patternType];
-      const next = { ...state, koiList, koiDex, lastHatchedKoiId: record.id };
-      saveSnapshot(next);
-      return { koiList, koiDex, lastHatchedKoiId: record.id };
+      const record = state.clutch.find((k) => k.id === id);
+      if (!record || state.koiList.length >= SHOP_LIMITS.maxKoi) return {};
+      const next = {
+        koiList: [...state.koiList, record],
+        koiDex: state.koiDex.includes(record.genome.patternType)
+          ? state.koiDex
+          : [...state.koiDex, record.genome.patternType],
+        clutch: [],
+        lastHatchedKoiId: record.id,
+      };
+      saveSnapshot({ ...state, ...next });
+      return next;
     }),
 
   setActiveTool: (tool) => set({ activeTool: tool }),
