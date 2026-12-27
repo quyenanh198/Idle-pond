@@ -1,22 +1,53 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import type { LotusPadAnchor } from './LotusLayer';
-import { lerp } from '../utils/random';
+import motion from '../../assets/motion/frog.json';
+import { addPose, decode, getParts, PoseMesh, sample, type Clip } from '../motion/MotionModel';
+import { angleDiff, clamp, lerp } from '../utils/random';
 import { zenGardenAtlas, type AtlasFrameEntry } from '../assets/ZenGardenAtlas';
 
-type FrogState = 'sitting' | 'leaping' | 'swimming';
+type FrogState = 'sitting' | 'aiming' | 'leaping' | 'swimming';
 const FROG_FRAME_IDS = ['frog-01', 'frog-02', 'frog-03', 'frog-04'] as const;
 
+const clip = (name: 'sit' | 'leap' | 'swim'): Clip => ({
+  frames: motion.clips[name].frames,
+  values: decode(motion.clips[name].data, motion.scale),
+});
+const sit = clip('sit');
+const leap = clip('leap');
+const swim = clip('swim');
+/** Units of the model (100 pixels of the painting) to points on screen. */
+const SIZE = 28 / 2.7;
+/** Points travelled in one swimming kick. */
+const STRIDE = 46;
+const SWIM_SPEED = 50;
+/** The part of the leap spent off the ground. */
+const TAKEOFF = 0.18;
+const LANDING = 0.86;
+/** Where a dive leaves the leap: legs straight, arms laid back. */
+const DIVE_POSE = 0.4;
+
+const blend = new Float32Array(motion.uvs[0].length);
+
 /**
- * Interactive pond frog sitting on a lily pad.
- * Clicking a frog makes it leap into the water with a splash ripple,
- * swim briefly, and hop onto another lily pad.
- * Uses ChatGPT's Zen Garden 1.0 `life.webp` (ART-07) sprites when loaded.
+ * Interactive pond frog sitting on a lily pad. Clicking a frog makes it turn, leap into the water with a splash,
+ * swim to another lily pad and jump onto it. Its body and legs play the model made in Blender (`blender/frog.py`);
+ * without it, the Zen Garden `life.webp` (ART-07) still, then plain Graphics.
  */
 export class FrogEntity {
   readonly container = new Container();
   private shadow = new Graphics();
   private body = new Graphics();
   private bodySprite: Sprite | null = null;
+  private model: PoseMesh | null = null;
+  private modelShadow: Container | null = null;
+  private targetAngle = 0;
+  private aimTimer = 0;
+  private leapTime = 0.6;
+  private leapToPad = false;
+  private swimPhase = 0;
+  /** 1 just after a change of movement, falling to 0 as the new one takes over. */
+  private changing = 0;
+  private readonly held = new Float32Array(motion.uvs[0].length);
   private spriteFrame: AtlasFrameEntry | null = null;
 
   state: FrogState = 'sitting';
@@ -40,6 +71,14 @@ export class FrogEntity {
       this.padId = pad.id;
       this.x = pad.x + Math.cos(this.angle) * pad.radius * 0.28;
       this.y = pad.y + Math.sin(this.angle) * pad.radius * 0.28;
+    }
+
+    const parts = getParts();
+    if (parts) {
+      this.model = new PoseMesh(parts, motion.uvs[Math.abs(variantIndex) % motion.uvs.length], motion.triangles);
+      this.modelShadow = this.model.createShadow(0x051c16);
+      this.container.addChild(this.modelShadow, this.model.mesh);
+      return;
     }
 
     const frame = zenGardenAtlas.getFrame(
@@ -69,21 +108,44 @@ export class FrogEntity {
     onSplash?: (x: number, y: number, strength: number) => void,
   ): void {
     if (this.state !== 'sitting') return;
-    this.state = 'leaping';
-    this.jumpProgress = 0;
-    this.jumpFromX = this.x;
-    this.jumpFromY = this.y;
 
     // Pick a nearby open water target
     const dir = Math.atan2(height * 0.5 - this.y, width * 0.5 - this.x) + (Math.random() - 0.5) * 1.1;
     const dist = 110 + Math.random() * 90;
     this.jumpToX = Math.max(80, Math.min(width - 80, this.x + Math.cos(dir) * dist));
     this.jumpToY = Math.max(80, Math.min(height - 80, this.y + Math.sin(dir) * dist));
-    this.angle = Math.atan2(this.jumpToY - this.jumpFromY, this.jumpToX - this.jumpFromX);
+    this.targetAngle = Math.atan2(this.jumpToY - this.y, this.jumpToX - this.x);
+    this.leapToPad = false;
+    this.state = 'aiming';
+    this.aimTimer = 0.12 + Math.abs(angleDiff(this.angle, this.targetAngle)) / 7;
 
     // Light takeoff ripple on pad edge
     onSplash?.(this.x, this.y, 0.55);
     void pads;
+  }
+
+  private startLeap(): void {
+    this.state = 'leaping';
+    this.jumpProgress = 0;
+    this.jumpFromX = this.x;
+    this.jumpFromY = this.y;
+    // A swimming frog passes under the pads; one that jumps goes over them.
+    this.container.parent?.addChild(this.container);
+    this.leapTime = 0.42 + Math.hypot(this.jumpToX - this.x, this.jumpToY - this.y) / 520;
+    this.change();
+  }
+
+  /** Keeps the present pose to blend out of while the next movement takes over. */
+  private change(): void {
+    if (this.model) this.held.set(this.model.positions);
+    this.changing = 1;
+  }
+
+  private seat(pad: LotusPadAnchor): { x: number; y: number } {
+    return {
+      x: pad.x + Math.cos(this.angle + 0.5) * pad.radius * 0.25,
+      y: pad.y + Math.sin(this.angle + 0.5) * pad.radius * 0.25,
+    };
   }
 
   update(
@@ -92,7 +154,9 @@ export class FrogEntity {
     height: number,
     pads: LotusPadAnchor[],
     onSplash?: (x: number, y: number, strength: number) => void,
+    taken: ReadonlySet<number> = new Set(),
   ): void {
+    this.changing = Math.max(0, this.changing - dt * 5);
     this.breathPhase += dt * 2.4;
     this.blinkTimer -= dt;
     if (this.blinkTimer < -0.18) {
@@ -103,8 +167,9 @@ export class FrogEntity {
       const pad = pads.find((p) => p.id === this.padId) ?? pads[0];
       if (pad) {
         this.padId = pad.id;
-        this.x = lerp(this.x, pad.x + Math.cos(this.angle + 0.5) * pad.radius * 0.25, dt * 8);
-        this.y = lerp(this.y, pad.y + Math.sin(this.angle + 0.5) * pad.radius * 0.25, dt * 8);
+        const seat = this.seat(pad);
+        this.x = lerp(this.x, seat.x, dt * 8);
+        this.y = lerp(this.y, seat.y, dt * 8);
       }
 
       this.autoHopTimer -= dt;
@@ -112,45 +177,75 @@ export class FrogEntity {
         this.autoHopTimer = 18 + Math.random() * 18;
         this.triggerLeap(width, height, pads, onSplash);
       }
+    } else if (this.state === 'aiming') {
+      this.angle += angleDiff(this.angle, this.targetAngle) * (1 - Math.exp(-dt * 9));
+      this.aimTimer -= dt;
+      if (this.aimTimer <= 0) this.startLeap();
     } else if (this.state === 'leaping') {
-      this.jumpProgress += dt * 2.1;
-      const t = Math.min(1, this.jumpProgress);
-      this.x = lerp(this.jumpFromX, this.jumpToX, t);
-      this.y = lerp(this.jumpFromY, this.jumpToY, t);
-      if (t >= 1) {
-        this.state = 'swimming';
-        this.swimTimer = 2.6 + Math.random() * 2.0;
-        this.rippleTimer = 0.2;
-        onSplash?.(this.x, this.y, 1.35);
+      this.jumpProgress += dt / this.leapTime;
+      const pad = this.leapToPad ? pads.find((p) => p.id === this.padId) : undefined;
+      if (pad) {
+        const seat = this.seat(pad);
+        this.jumpToX = seat.x;
+        this.jumpToY = seat.y;
+      }
+      this.angle += angleDiff(this.angle, this.targetAngle) * (1 - Math.exp(-dt * 12));
+      // Off the ground nothing pushes or slows it, so it covers the distance at an even pace.
+      const air = clamp((this.jumpProgress - TAKEOFF) / (LANDING - TAKEOFF), 0, 1);
+      this.x = lerp(this.jumpFromX, this.jumpToX, air);
+      this.y = lerp(this.jumpFromY, this.jumpToY, air);
+      if (this.leapToPad ? this.jumpProgress >= 1 : air >= 1) {
+        if (this.leapToPad) {
+          this.state = 'sitting';
+          this.autoHopTimer = 16 + Math.random() * 16;
+          onSplash?.(this.x, this.y, 0.55);
+        } else {
+          this.state = 'swimming';
+          this.swimPhase = 0.36; // the dive carries on as a glide
+          this.swimTimer = 1 + Math.random() * 1.5;
+          this.rippleTimer = 0.2;
+          onSplash?.(this.x, this.y, 1.35);
+        }
+        this.change();
       }
     } else if (this.state === 'swimming') {
       this.swimTimer -= dt;
       this.rippleTimer -= dt;
 
-      // Swim gracefully toward a chosen lily pad
-      const targetPad =
-        pads.find((p) => p.id !== this.padId) ?? pads[0];
+      // Swim to the nearest lily pad nobody sits on
+      let targetPad: LotusPadAnchor | undefined;
+      let best = Infinity;
+      for (const p of pads) {
+        const d = Math.hypot(p.x - this.x, p.y - this.y) + (p.id === this.padId || taken.has(p.id) ? 1e5 : 0) + (p.hasFlower ? 1e4 : 0);
+        if (d < best) {
+          best = d;
+          targetPad = p;
+        }
+      }
       if (targetPad) {
         const dx = targetPad.x - this.x;
         const dy = targetPad.y - this.y;
         const dist = Math.hypot(dx, dy);
-        this.angle = Math.atan2(dy, dx);
-        const swimSpeed = 52;
-        this.x += (dx / Math.max(1, dist)) * swimSpeed * dt;
-        this.y += (dy / Math.max(1, dist)) * swimSpeed * dt;
+        this.targetAngle = Math.atan2(dy, dx);
+        const diff = angleDiff(this.angle, this.targetAngle);
+        this.angle += diff * (1 - Math.exp(-dt * 2.6));
+        this.swimPhase += (dt * SWIM_SPEED) / STRIDE;
+        // Slower while it is still coming round, so it never circles the pad.
+        const pace = SWIM_SPEED * sample(motion.surge, this.swimPhase) * (1 - 0.6 * Math.min(1, Math.abs(diff) / 1.4));
+        this.x += Math.cos(this.angle) * pace * dt;
+        this.y += Math.sin(this.angle) * pace * dt;
 
         if (this.rippleTimer <= 0) {
           this.rippleTimer = 0.36;
           onSplash?.(this.x, this.y, 0.45);
         }
 
-        if (dist < targetPad.radius + 14 || this.swimTimer <= 0) {
+        if (this.swimTimer <= 0 && dist < targetPad.radius + 34 && Math.abs(diff) < 0.6) {
           this.padId = targetPad.id;
-          this.x = targetPad.x;
-          this.y = targetPad.y;
-          this.state = 'sitting';
-          this.autoHopTimer = 16 + Math.random() * 16;
-          onSplash?.(targetPad.x, targetPad.y, 0.55);
+          this.leapToPad = true;
+          this.jumpToX = targetPad.x;
+          this.jumpToY = targetPad.y;
+          this.startLeap();
         }
       }
     }
@@ -158,7 +253,50 @@ export class FrogEntity {
     this.render();
   }
 
+  private renderModel(model: PoseMesh): void {
+    const out = model.positions;
+    blend.fill(0);
+    let height = 0;
+    if (this.state === 'leaping') {
+      const t = this.leapToPad ? this.jumpProgress : Math.min(this.jumpProgress, DIVE_POSE);
+      addPose(blend, leap, t, 1, false);
+      const air = clamp((this.jumpProgress - TAKEOFF) / (LANDING - TAKEOFF), 0, 1);
+      height = 4 * air * (1 - air);
+    } else if (this.state === 'swimming') {
+      addPose(blend, swim, this.swimPhase, 1);
+    } else {
+      addPose(blend, sit, this.breathPhase / (Math.PI * 2), 1);
+    }
+    const old = this.changing * this.changing * (3 - 2 * this.changing);
+    for (let i = 0; i < out.length; i += 2) {
+      out[i] = lerp(blend[i] * SIZE, this.held[i], old);
+      out[i + 1] = lerp(-blend[i + 1] * SIZE, this.held[i + 1], old);
+    }
+    model.commit();
+
+    const scale = 1 + height * 0.34;
+    this.container.position.set(this.x, this.y);
+    this.container.rotation = this.angle;
+    this.container.scale.set(scale);
+    const swimming = this.state === 'swimming';
+    model.mesh.alpha = swimming ? lerp(0.82, 1, old) : 1;
+
+    // The shadow stays on the water while the frog rises from it.
+    const shadow = this.modelShadow!;
+    const offX = (1.5 + height * 13) / scale;
+    const offY = (2.5 + height * 19) / scale;
+    const cos = Math.cos(this.angle);
+    const sin = Math.sin(this.angle);
+    shadow.position.set(offX * cos + offY * sin, offY * cos - offX * sin);
+    shadow.scale.set(1 / scale);
+    shadow.alpha = 0.36 - height * 0.16;
+  }
+
   private render(): void {
+    if (this.model) {
+      this.renderModel(this.model);
+      return;
+    }
     const g = this.body;
     const arcScale =
       this.state === 'leaping' ? 1 + Math.sin(this.jumpProgress * Math.PI) * 0.45 : 1;
@@ -236,6 +374,7 @@ export class FrogEntity {
 
   destroy(): void {
     this.container.destroy({ children: true });
+    this.model?.destroyGeometry();
   }
 }
 
@@ -247,6 +386,10 @@ export class FrogManager {
 
   constructor(floatingLayer: Container) {
     this.floatingLayer = floatingLayer;
+  }
+
+  getEntities(): FrogEntity[] {
+    return this.frogs;
   }
 
   resize(width: number, height: number): void {
@@ -268,6 +411,8 @@ export class FrogManager {
       this.floatingLayer.addChild(frog.container);
       this.frogs.push(frog);
     }
+    // Pads added since then lie under the frogs, not over them.
+    for (const f of this.frogs) if (f.state !== 'swimming') this.floatingLayer.addChild(f.container);
   }
 
   /**
@@ -306,7 +451,8 @@ export class FrogManager {
     onSplash?: (x: number, y: number, strength: number) => void,
   ): void {
     for (const f of this.frogs) {
-      f.update(dt, this.width, this.height, pads, onSplash);
+      const taken = new Set(this.frogs.filter((other) => other !== f && other.state !== 'swimming').map((other) => other.padId));
+      f.update(dt, this.width, this.height, pads, onSplash, taken);
     }
   }
 

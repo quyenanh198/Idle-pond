@@ -19,3 +19,7 @@ npm-debug.log*
 .DS_Store
 .vscode/
 .idea/
+
+# Blender scripts
+__pycache__/
+*.blend1

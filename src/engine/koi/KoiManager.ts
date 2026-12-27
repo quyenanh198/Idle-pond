@@ -137,6 +137,7 @@ export class KoiManager {
       depth: e.depth,
       targetDepth: e.targetDepth,
       swimPhase: e.swimPhase,
+      turnVelocity: e.turnVelocity,
       selected: e.selected,
     }));
 
@@ -154,6 +155,7 @@ export class KoiManager {
       entity.depth = snap.depth;
       entity.targetDepth = snap.targetDepth;
       entity.swimPhase = snap.swimPhase;
+      entity.turnVelocity = snap.turnVelocity;
       entity.selected = snap.selected;
       this.shadowLayer.addChild(entity.shadowGraphics);
       this.underwaterLayer.addChild(entity.container);
