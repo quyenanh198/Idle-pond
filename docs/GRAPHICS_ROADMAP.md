@@ -4,6 +4,57 @@ Ngày 26/12/2026 · [Audit và bằng chứng](GRAPHICS_AUDIT.md) · Mốc so s�
 
 **Đích đầu tiên** là một hồ hoàn chỉnh với ba cá mẫu, ánh sáng vùng nông và bờ hồ thích ứng màn hình. Dùng cùng dữ liệu chơi để so với bản hiện tại. Các mục dưới đây là công việc đề xuất, chưa nghiệm thu. Mọi con số hiệu năng là mục tiêu thử nghiệm.
 
+## Bàn giao cho Antigravity • Đọc trước khi triển khai
+
+**Phân công áp dụng cho toàn bộ G0–G8 bên dưới.** ChatGPT phụ trách mỹ thuật và duyệt hình ảnh. Antigravity phụ trách toàn bộ code, tích hợp và gameplay. Giữ nguyên các thay đổi đã hoạt động. Dùng checklist G0–G8 để kiểm chứng phần còn thiếu trước khi làm lại.
+
+| Phạm vi | ChatGPT • Mỹ thuật | Antigravity • Kỹ thuật và gameplay |
+|---|---|---|
+| Cảnh quan và cá | Tạo hình, texture, sprite, bảng màu, mẫu vây và bóng | Nạp asset, atlas, Mesh, UV, renderer, quản lý bộ nhớ và fallback |
+| Nước và chuyển động | Mẫu ánh sáng, độ trong, dáng bơi, sóng và thời tiết | Shader, animation, vật lý, phân bố đàn, AI và tương tác |
+| UI và chủ đề | Bố cục, icon, trạng thái trực quan, mẫu ngang và dọc | React, responsive, vùng chạm, xuất PNG, chuyển chủ đề |
+| Dữ liệu và nghiệm thu | So ảnh với mẫu và ghi nhận lỗi hình ảnh | Genetics, save, kinh tế, kiểm thử, benchmark và phát hành |
+
+### Hiện trạng sau [6 commit từ 4612800 đến 2ddc56b](https://github.com/quyenanh198/Idle-pond/compare/461280089c0a95397daa0932d66c8a700692f295...2ddc56be6780e96f757ade558009dc455b752d67)
+
+Hai bản build thành công. Đã so ảnh Chromium dùng SwiftShader, DPR 1, trưa quang, desktop 1280 × 760 với 6 cá và màn dọc 390 × 844 với 18 cá cùng trang trí tối đa. Ảnh đầu phiên cho thấy nước giữa hồ dịu hơn và vảy rõ hơn. **Chưa nghiệm thu G3.** Chưa đo FPS máy thật hoặc thời gian đàn tự tản.
+
+| Mốc | Đã quan sát | Việc Antigravity tiếp tục |
+|---|---|---|
+| G0 | Có ảnh so sánh ban đầu | Chuẩn hóa S1–S6 và lưu số đo p95 theo thiết bị |
+| G1 | Có cụm sen, đá và rêu | Tính lại kích thước và điểm neo khi xoay máy. Kiểm tra vùng thoáng và nền dưới HUD |
+| G2 | Có Mesh, cache texture, 7 hoa văn và Graphics dự phòng | Kiểm tra UV, râu có vẻ rời mõm, đường nối vây và 7 hoa văn × 3 độ tuổi |
+| G3 | Đã sửa thứ tự smoothstep, khúc xạ theo pixel và điều kiện sinh sóng | Đồng bộ hai vùng sáng cố định với dữ liệu 7 vùng nông trong pondLayout. Loại đá khô khỏi mặt nạ và đo tỷ lệ sáng G3.2 |
+| G4 | Trưa quang đã cải thiện | Chụp đủ 8 tổ hợp, kiểm tra chuyển buổi và mưa |
+| G5 | 18 cá chồng hình lúc khởi tạo trên màn dọc | Kiểm tra phân bố theo cả chiều dài và chiều rộng hồ. Đo lúc mở và sau 60 giây trước khi chỉnh AI |
+| G6 | Có lựa chọn chất lượng | Kiểm tra tương phản HUD, màn dọc, vùng chạm và 4 bộ lọc PNG |
+| G7 | Có Eco, Balanced và High | Xác minh DPR khi chuyển mức trực tiếp, đo trên máy thật, kiểm tra tài nguyên và fallback |
+| G8 | Chưa thấy chuyển chủ đề trong đợt này | Sau G7 thử Zen Garden → Lotus Sanctuary → Zen Garden |
+
+### Kế hoạch tài nguyên do ChatGPT phụ trách
+
+Các mã ART là hạng mục thiết kế. Số lượng là mục tiêu dài hạn, chưa xác nhận bàn giao. Tổng 188 tính từ ART-01 đến ART-08. UI và chủ đề theo dõi riêng.
+
+| Mã | Hạng mục | Số lượng | Mốc tích hợp |
+|---|---|---:|---|
+| ART-01 | Đá tự nhiên và đá phủ rêu | 24 | G1 |
+| ART-02 | Hoa sen và lá sen | 12 + 16 | G1 |
+| ART-03 | Cây bờ, dương xỉ và rong | 20 + 12 | G1 |
+| ART-04 | Mẫu Koi | 16 | G2, mở rộng G8 |
+| ART-05 | Mặt nạ hoa văn | 48 | G2 |
+| ART-06 | Vây và đuôi | 12 | G2 |
+| ART-07 | Rùa, ếch, bướm | 12 | G5 |
+| ART-08 | Mẫu hiệu ứng nước | 16 | G3–G4 |
+| ART-09 | UI và icon | Theo màn hình | G6 |
+| ART-10 | Cảnh nền theo chủ đề | 7 gồm Zen Garden | G1, G8 |
+
+### Đợt tiếp theo
+
+1. **Antigravity** ưu tiên G0, phân bố 18 cá trên màn dọc, điểm neo sen sau resize và mặt nạ ánh sáng G3. Dùng tài nguyên hiện có làm dự phòng trong khi chờ mẫu mới.
+2. **ChatGPT** chuẩn bị mẫu 4 đá phiến có mép ướt và rêu bám khe, 3 lá, 2 hoa sen, 2 dương xỉ, cùng Kohaku, Tancho và Ogon có vây trong dần về mép. Mẫu bóng mềm và ánh sáng vùng nông đi kèm.
+3. **Khi bàn giao** ghi mã ART, phiên bản, đường dẫn thực, kích thước, điểm neo, lớp hiển thị và quy tắc ghép. Nếu thiếu asset, Antigravity ghi rõ mã đang chờ và tiếp tục hạng mục độc lập. Giữ nguyên luật lai khi thay hình cá.
+4. **Antigravity** gửi commit, ảnh cùng cảnh trước/sau, video chuyển động, số đo và kết quả hồi quy theo phiếu cuối tài liệu. **ChatGPT** duyệt phần nhìn theo từng mã ART. Ghi riêng trạng thái đã tích hợp, đã kiểm thử kỹ thuật và đã duyệt mỹ thuật.
+
 ## Thứ tự giao hàng
 
 | Mốc | Phạm vi | Phụ thuộc | Kết quả để quyết định đi tiếp |
@@ -189,5 +240,3 @@ Mỗi tài nguyên có mã định danh, kích thước gốc, điểm neo, quy�
 | Hiệu năng | p95 trước/sau, lần xấu nhất, số texture, thời lượng |
 | Hồi quy | Build, save v1, nhận diện cá, cho ăn, PNG, xoay màn hình |
 | Kết luận | Đạt, cần sửa hoặc chưa đo. Ghi lỗi còn lại và cách quay lui |
-
-**Đợt triển khai đầu** — G0.1–G0.5, bản sửa ngưỡng ánh sáng A2, hồ mẫu G1 và thử ba cá G2. Quyết định có triển khai Mesh cho cả đàn bằng ảnh đối chiếu và p95. Không chờ hoàn tất 188 tài nguyên mới thử gameplay.
