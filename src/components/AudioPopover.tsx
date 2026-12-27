@@ -1,4 +1,5 @@
 import { SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react';
+import { CloudStatusLine } from './CloudStatus';
 import { usePondStore } from '../store/usePondStore';
 import type { QualityPreset } from '../engine/config/graphicsConfig';
 
@@ -64,6 +65,8 @@ export function AudioPopover({
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
+
+      <CloudStatusLine />
 
       {/* Graphics Quality Preset Switcher (G7.2 / G7.3) */}
       <div className="mt-3 pb-3 border-b border-white/10">

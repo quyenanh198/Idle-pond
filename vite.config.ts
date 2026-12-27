@@ -15,15 +15,18 @@ const MIME_TYPES: Record<string, string> = {
 
 /**
  * Serves <root>/art/* directly in dev mode and copies art/zen-garden/* into
- * dist/art/zen-garden/* during production build so binaries stay single-sourced.
+ * <outDir>/art/zen-garden/* during production build so binaries stay single-sourced.
  */
 function zenGardenArtPlugin(): Plugin {
   const artRoot = path.resolve(__dirname, 'art');
-  const distArtTarget = path.resolve(__dirname, 'dist', 'art', 'zen-garden');
+  let distArtTarget = '';
   const srcArtDir = path.resolve(__dirname, 'art', 'zen-garden');
 
   return {
     name: 'zen-garden-art-assets',
+    configResolved(config) {
+      distArtTarget = path.resolve(config.root, config.build.outDir, 'art', 'zen-garden');
+    },
     configureServer(server) {
       server.middlewares.use('/art', (req, res, next) => {
         const reqUrl = (req.url || '').split('?')[0];
@@ -60,4 +63,5 @@ function zenGardenArtPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), zenGardenArtPlugin()],
+  build: { target: 'es2022' },
 });

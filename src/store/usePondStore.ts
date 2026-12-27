@@ -6,6 +6,7 @@ import {
   generateRandomGenome,
   RARITY_META,
 } from '../engine/koi/koiGenetics';
+import { loadSave, storeSave } from './cloudSave';
 import type {
   ActiveTool,
   AudioVolumes,
@@ -18,8 +19,6 @@ import type {
   TimeOfDay,
   WeatherMode,
 } from '../engine/types';
-
-const SAVE_KEY = 'idle-pond-save-v1';
 
 export const SHOP_PRICES = {
   koiEgg: 45,
@@ -77,10 +76,8 @@ function loadInitialState(): SavedState {
   };
 
   try {
-    const raw = window.localStorage.getItem(SAVE_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<SavedState>;
-    if (!Array.isArray(parsed.koiList) || parsed.koiList.length === 0) {
+    const parsed = loadSave() as Partial<SavedState> | null;
+    if (!parsed || !Array.isArray(parsed.koiList) || parsed.koiList.length === 0) {
       return defaults;
     }
     return {
@@ -100,14 +97,6 @@ function loadInitialState(): SavedState {
     };
   } catch {
     return defaults;
-  }
-}
-
-function persistState(s: SavedState): void {
-  try {
-    window.localStorage.setItem(SAVE_KEY, JSON.stringify(s));
-  } catch {
-    // Ignore storage quota errors
   }
 }
 
@@ -153,7 +142,7 @@ export interface PondStoreState extends SavedState {
 const initial = loadInitialState();
 
 const saveSnapshot = (state: PondStoreState) => {
-  persistState({
+  storeSave({
     dewDrops: state.dewDrops,
     koiList: state.koiList,
     decor: state.decor,

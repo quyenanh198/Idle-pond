@@ -22,6 +22,8 @@ export type ZenIconId =
   | 'ui-save'
   | 'ui-back';
 
+const ICON_URL = `url('${import.meta.env.BASE_URL}art/zen-garden/icons.png')`;
+
 // Exact 5x4 grid positions from art/zen-garden/manifest.json (icons.png: 480x384, cells 96x96)
 const ICON_GRID: Record<ZenIconId, [number, number]> = {
   'ui-dew': [0, 0],
@@ -63,8 +65,8 @@ export function ZenIcon({ id, className = 'w-4 h-4' }: ZenIconProps) {
   const style: CSSProperties = {
     display: 'inline-block',
     backgroundColor: 'currentColor',
-    WebkitMaskImage: "url('/art/zen-garden/icons.png')",
-    maskImage: "url('/art/zen-garden/icons.png')",
+    WebkitMaskImage: ICON_URL,
+    maskImage: ICON_URL,
     WebkitMaskRepeat: 'no-repeat',
     maskRepeat: 'no-repeat',
     WebkitMaskSize: '500% 400%',

@@ -17,6 +17,7 @@ import { KoiInspectDrawer } from './components/KoiInspectDrawer';
 import { ShopModal } from './components/ShopModal';
 import { BreedingModal } from './components/BreedingModal';
 import { FishCollectionModal } from './components/FishCollectionModal';
+import { StoppedNotice } from './components/CloudStatus';
 import { AudioPopover } from './components/AudioPopover';
 import {
   PHOTO_FILTER_CSS,
@@ -245,6 +246,7 @@ export default function App() {
         getCanvas={() => engineRef.current?.getCanvas() ?? null}
         onShutterSound={playChime}
       />
+      <StoppedNotice />
     </div>
   );
 }
