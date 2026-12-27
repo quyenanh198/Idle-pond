@@ -15,6 +15,7 @@ import {
 import { KoiManager } from './koi/KoiManager';
 import { createStarterKoiList } from './koi/koiGenetics';
 import { LotusLayer } from './ecosystem/LotusLayer';
+import { loadParts } from './motion/MotionModel';
 import { TurtleManager } from './ecosystem/TurtleEntity';
 import { FrogManager } from './ecosystem/FrogEntity';
 import { ButterflyManager } from './ecosystem/ButterflyEntity';
@@ -154,7 +155,7 @@ export class PondEngine {
     container.appendChild(this.app.canvas);
 
     // Load ChatGPT's Zen Garden 1.0 atlas pack; all layers fall back procedurally if unavailable
-    const atlasLoaded = await zenGardenAtlas.load();
+    const [atlasLoaded] = await Promise.all([zenGardenAtlas.load(), loadParts()]);
     if (this.destroyed) {
       this.app.destroy(true, { children: true });
       return;
@@ -255,6 +256,14 @@ export class PondEngine {
           if (graphicsConfig.koiRenderer === mode) return;
           graphicsConfig.koiRenderer = mode;
           this.koiManager.rebuildAll();
+        },
+        getAnimals: () => {
+          const at = ({ x, y, angle }: { x: number; y: number; angle: number }) => ({ x, y, angle });
+          return {
+            koi: this.koiManager.getEntities().map(at),
+            turtles: this.turtleManager.getEntities().map(at),
+            frogs: this.frogManager.getEntities().map(at),
+          };
         },
       };
     }

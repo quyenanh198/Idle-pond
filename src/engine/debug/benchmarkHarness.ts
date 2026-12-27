@@ -208,6 +208,8 @@ export interface IdlePondDebugHandle {
   getCachedTextures: () => number;
   setLayers: (patch: Partial<DebugLayerToggles>) => void;
   setKoiRenderer: (mode: KoiRendererMode) => void;
+  /** Where the animals are, for scripts that watch them move. */
+  getAnimals: () => Record<'koi' | 'turtles' | 'frogs', Array<{ x: number; y: number; angle: number }>>;
 }
 
 declare global {

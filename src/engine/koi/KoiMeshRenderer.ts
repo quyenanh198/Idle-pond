@@ -73,6 +73,9 @@ export class KoiMeshRenderer {
       indices,
     });
 
+    // Batched meshes are copied once and would miss the points moving.
+    this.geometry.batchMode = 'no-batch';
+
     this.mesh = new Mesh({
       geometry: this.geometry,
       texture,
@@ -109,8 +112,15 @@ export class KoiMeshRenderer {
     this.geometry.getBuffer('aPosition').update();
   }
 
+  /** The same moving outline as a flat shadow. */
+  createShadow(color: number): Mesh<MeshGeometry> {
+    const shadow = new Mesh({ geometry: this.geometry, texture: this.mesh.texture });
+    shadow.tint = color;
+    return shadow;
+  }
+
+  /** Call after the mesh and its shadow have been destroyed with their containers. */
   destroy(): void {
-    this.mesh.destroy({ children: false, texture: false });
     this.geometry.destroy();
     releaseKoiBodyTexture(this.genome);
   }

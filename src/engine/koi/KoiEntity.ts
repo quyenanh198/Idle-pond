@@ -1,8 +1,9 @@
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { KoiGenome, KoiRecord } from '../types';
 import { angleDiff, clamp, createRng, lerp, lerpColor } from '../utils/random';
 import { graphicsConfig } from '../config/graphicsConfig';
-import { zenGardenAtlas, type AtlasFrameEntry } from '../assets/ZenGardenAtlas';
+import { zenGardenAtlas } from '../assets/ZenGardenAtlas';
+import { KOI_STRIDE, KOI_TURN_PER_BEAT, KoiFins, poseSpine, type FinRoot, type Swim } from './koiMotion';
 import {
   KOI_NUM_SEGMENTS,
   KOI_SNOUT_UV_PAD,
@@ -25,26 +26,30 @@ interface PatternSpot {
 
 const NUM_SEGMENTS = KOI_NUM_SEGMENTS;
 const WIDTH_PROFILE = KOI_WIDTH_PROFILE;
+const SHADOW_COLOR = 0x021218;
+/** How far behind the nose a koi turns about, in body lengths. */
+const PIVOT = 0.38;
 
 /**
- * Upgraded KoiEntity using ChatGPT's Zen Garden 1.0 `fins.webp` (ART-06) + `masks.png` (ART-05)
- * when loaded, with seamless procedural Graphics & butterfly veil fin fallbacks:
- * - 14-segment graceful kinematic spine
- * - Optional cached genome-texture deforming Mesh body (G2) with seamless Graphics fallback
- * - Flowing translucent butterfly/veil pectoral & caudal fins
+ * One koi. Its spine and fins play the swims made in Blender (`blender/koi.py`), blended by how hard it is
+ * swimming and turning. The body is a deforming mesh or, on the eco preset, Graphics; the fins are the Zen Garden
+ * `fins.webp` paintings (ART-06) with a procedural fallback.
+ * - Swims as carp do: a few tail beats, then a glide. The beat keeps pace with the speed, so it never slides.
  * - Periodic wake emission hook for trailing silvery swimming arcs
  */
 export class KoiEntity {
   readonly id: string;
-  readonly shadowGraphics = new Graphics();
+  readonly shadowGraphics = new Container();
   readonly container = new Container();
+  private shadowShape = new Graphics();
   private finsGraphics = new Graphics();
-  private finsSpriteGroup = new Container();
-  private tailSprite: Sprite | null = null;
-  private pecLeftSprite: Sprite | null = null;
-  private pecRightSprite: Sprite | null = null;
-  private tailFrame: AtlasFrameEntry | null = null;
-  private pecFrame: AtlasFrameEntry | null = null;
+  private fins: KoiFins | null = null;
+  private readonly tailRoot: FinRoot = { x: 0, y: 0, tx: 1, ty: 0 };
+  private readonly sideRoots: FinRoot[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, tx: 1, ty: 0 }));
+  private readonly swim: Swim = { phase: 0, effort: 1, turn: 0 };
+  /** Seconds left of swimming, or of gliding. */
+  private gaitTimer = Math.random() * 2;
+  private gliding = false;
   private bodyGraphics = new Graphics();
   private highlightGraphics = new Graphics();
   private meshRenderer: KoiMeshRenderer | null = null;
@@ -105,14 +110,15 @@ export class KoiEntity {
     }
 
     this.container.label = `koi-${this.id}`;
+    this.shadowGraphics.addChild(this.shadowShape);
     this.container.addChild(this.finsGraphics);
     this.initAtlasFins();
-    this.container.addChild(this.finsSpriteGroup);
 
     if (graphicsConfig.koiRenderer === 'mesh') {
       try {
         this.meshRenderer = new KoiMeshRenderer(this.genome);
         this.container.addChild(this.meshRenderer.mesh);
+        this.shadowGraphics.addChild(this.meshRenderer.createShadow(SHADOW_COLOR));
       } catch {
         this.meshRenderer = null;
         this.container.addChild(this.bodyGraphics);
@@ -133,28 +139,12 @@ export class KoiEntity {
 
     if (!tailEntry || !pecEntry) return;
 
-    this.tailFrame = tailEntry;
-    this.pecFrame = pecEntry;
-
-    const tail = new Sprite(tailEntry.texture);
-    tail.anchor.set(tailEntry.anchor[0], tailEntry.anchor[1]);
-    tail.alpha = 0.88;
-    this.tailSprite = tail;
-
-    const pecTint = this.genome.patternType === 'ogon' ? 0xffe8ae : 0xffffff;
-    const pecL = new Sprite(pecEntry.texture);
-    pecL.anchor.set(pecEntry.anchor[0], pecEntry.anchor[1]);
-    pecL.alpha = 0.82;
-    pecL.tint = pecTint;
-    this.pecLeftSprite = pecL;
-
-    const pecR = new Sprite(pecEntry.texture);
-    pecR.anchor.set(pecEntry.anchor[0], pecEntry.anchor[1]);
-    pecR.alpha = 0.82;
-    pecR.tint = pecTint;
-    this.pecRightSprite = pecR;
-
-    this.finsSpriteGroup.addChild(tail, pecL, pecR);
+    this.fins = new KoiFins(tailEntry, pecEntry);
+    const { mesh } = this.fins.body;
+    mesh.alpha = 0.88;
+    if (this.genome.patternType === 'ogon') mesh.tint = 0xfff0cc;
+    this.container.addChild(mesh);
+    this.shadowGraphics.addChild(this.fins.body.createShadow(SHADOW_COLOR));
   }
 
   private buildSpots(genome: KoiGenome): PatternSpot[] {
@@ -306,43 +296,44 @@ export class KoiEntity {
       this.spawnFlash = Math.max(0, this.spawnFlash - dt);
     }
 
+    const swim = this.swim;
+    const hurried = this.interestPoint !== null;
+
+    // The turn builds up and dies away; it never starts or stops at once.
     const diff = angleDiff(this.angle, this.targetAngle);
-    const turnRate = 2.35 + (this.interestPoint ? 1.35 : 0);
-    const step = clamp(diff, -turnRate * dt, turnRate * dt);
-    this.turnVelocity = lerp(this.turnVelocity, step / Math.max(0.001, dt), dt * 6);
-    this.angle += step;
+    const maxTurn = hurried ? 2.3 : 1.35;
+    const wantedTurn = clamp(diff * 2.6, -maxTurn, maxTurn);
+    this.turnVelocity += (wantedTurn - this.turnVelocity) * (1 - Math.exp(-dt * 4.5));
 
-    const desiredSpeed = this.interestPoint
-      ? this.baseSpeed * (1.28 + this.interestPoint.strength * 0.25)
-      : this.baseSpeed * (0.85 + Math.sin(this.swimPhase * 0.25) * 0.12);
-    this.speed = lerp(this.speed, desiredSpeed, dt * 2.2);
+    // A few beats of the tail, then a glide.
+    this.gaitTimer -= dt;
+    if (this.gaitTimer <= 0) {
+      this.gliding = !this.gliding;
+      this.gaitTimer = this.gliding ? 0.8 + Math.random() * 1.5 : 1.8 + Math.random() * 2.6;
+    }
+    const gliding = this.gliding && !hurried && Math.abs(diff) < 0.7;
+    const cruising = hurried ? this.baseSpeed * (1.28 + (this.interestPoint?.strength ?? 0) * 0.25) : this.baseSpeed * 1.12;
+    if (gliding) this.speed += (this.baseSpeed * 0.42 - this.speed) * (1 - Math.exp(-dt * 0.7));
+    // Slows into a sharp turn, or it would circle a pellet it cannot reach.
+    else this.speed += (cruising * (1 - 0.6 * Math.min(1, Math.abs(diff) / 1.5)) - this.speed) * (1 - Math.exp(-dt * 1.7));
+    swim.effort += ((gliding ? 0 : hurried ? 1 : 0.85) - swim.effort) * (1 - Math.exp(-dt * 3));
 
-    this.x += Math.cos(this.angle) * this.speed * dt;
-    this.y += Math.sin(this.angle) * this.speed * dt;
+    // One beat carries the fish one stride, whatever its size.
+    const beats = clamp(this.speed / (KOI_STRIDE * this.bodyLength), 0.45, 1.9);
+    this.swimPhase += (gliding ? 0.45 : beats) * dt * Math.PI * 2;
+    swim.phase = this.swimPhase / (Math.PI * 2);
+    const wantedCurl = clamp(-this.turnVelocity / (KOI_TURN_PER_BEAT * 1.15), -1.15, 1.15);
+    swim.turn += (wantedCurl - swim.turn) * (1 - Math.exp(-dt * 7));
+
+    // Turn about the middle of the body, then move ahead.
+    const arm = PIVOT * this.bodyLength;
+    const midX = this.x - Math.cos(this.angle) * arm;
+    const midY = this.y - Math.sin(this.angle) * arm;
+    this.angle += this.turnVelocity * dt;
+    this.x = midX + Math.cos(this.angle) * (arm + this.speed * dt);
+    this.y = midY + Math.sin(this.angle) * (arm + this.speed * dt);
 
     this.depth = lerp(this.depth, this.targetDepth, dt * 0.8);
-
-    const waveSpeed = 2.7 + (this.speed / 28) * 2.1;
-    this.swimPhase += waveSpeed * dt;
-
-    const segLen = this.bodyLength / (NUM_SEGMENTS - 1);
-    this.spine[0].x = this.x;
-    this.spine[0].y = this.y;
-
-    for (let i = 1; i < NUM_SEGMENTS; i++) {
-      const prev = this.spine[i - 1];
-      const curr = this.spine[i];
-      const dx = curr.x - prev.x;
-      const dy = curr.y - prev.y;
-      let segAngle = Math.atan2(dy, dx);
-
-      const t = i / (NUM_SEGMENTS - 1);
-      const swayAmp = (0.014 + Math.pow(t, 1.55) * 0.088) * (this.speed / 34);
-      segAngle += Math.sin(this.swimPhase - i * 0.5) * swayAmp;
-
-      curr.x = prev.x + Math.cos(segAngle) * segLen;
-      curr.y = prev.y + Math.sin(segAngle) * segLen;
-    }
 
     if (this.interestPoint) {
       this.interestPoint.ttl -= dt;
@@ -392,7 +383,9 @@ export class KoiEntity {
     const fins = this.finsGraphics;
     const body = this.bodyGraphics;
     const hi = this.highlightGraphics;
-    const shadow = this.shadowGraphics;
+    const shadow = this.shadowShape;
+
+    poseSpine(this.spine, this.x, this.y, this.angle, this.bodyLength, this.swim);
 
     fins.clear();
     body.clear();
@@ -420,25 +413,17 @@ export class KoiEntity {
     const shadowOffY = this.depth * 24;
     const shadowAlpha = clamp(0.38 - (this.depth - 0.5) * 0.16, 0.18, 0.38);
 
-    shadow.moveTo(snoutX + shadowOffX, snoutY + shadowOffY);
-    for (let i = 0; i < NUM_SEGMENTS; i++) {
-      shadow.lineTo(leftPts[i].x + shadowOffX, leftPts[i].y + shadowOffY);
-    }
-    for (let i = NUM_SEGMENTS - 1; i >= 0; i--) {
-      shadow.lineTo(rightPts[i].x + shadowOffX, rightPts[i].y + shadowOffY);
-    }
-    shadow.closePath();
-    shadow.fill({ color: 0x021218, alpha: shadowAlpha });
-
     const mid = this.spine[5];
-    shadow
-      .ellipse(
-        mid.x + shadowOffX,
-        mid.y + shadowOffY,
-        this.bodyLength * 0.45,
-        this.maxHalfWidth * 1.18,
-      )
-      .fill({ color: 0x021218, alpha: shadowAlpha * 0.28 });
+    this.shadowGraphics.position.set(shadowOffX, shadowOffY);
+    this.shadowGraphics.alpha = shadowAlpha;
+    // With the mesh body, body and fins cast their own moving outline.
+    if (!this.meshRenderer) {
+      shadow.moveTo(snoutX, snoutY);
+      for (let i = 0; i < NUM_SEGMENTS; i++) shadow.lineTo(leftPts[i].x, leftPts[i].y);
+      for (let i = NUM_SEGMENTS - 1; i >= 0; i--) shadow.lineTo(rightPts[i].x, rightPts[i].y);
+      shadow.closePath();
+      shadow.fill({ color: SHADOW_COLOR });
+    }
 
     // 2. Flowing translucent butterfly-koi veil fins (ART-06 sprites or procedural fallback)
     const isGold = this.genome.patternType === 'ogon';
@@ -454,51 +439,24 @@ export class KoiEntity {
     const tailBase = this.spine[NUM_SEGMENTS - 1];
     const tailN = this.getSegmentNormal(NUM_SEGMENTS - 1);
 
-    if (
-      this.tailSprite &&
-      this.pecLeftSprite &&
-      this.pecRightSprite &&
-      this.tailFrame &&
-      this.pecFrame
-    ) {
+    if (this.fins) {
       this.finsGraphics.visible = false;
-      this.finsSpriteGroup.visible = true;
-
-      // Tail sprite hangs downward (+Y) from top-center anchor [0.5, 0.025]
-      const targetTailLen = this.maxHalfWidth * 2.55 * finScale;
-      const tailScale = targetTailLen / Math.max(1, this.tailFrame.height);
-      const tailWag = Math.sin(this.swimPhase - NUM_SEGMENTS * 0.52) * 0.2;
-      this.tailSprite.position.set(
-        tailBase.x + tailN.tx * 2.0,
-        tailBase.y + tailN.ty * 2.0,
-      );
-      this.tailSprite.rotation = Math.atan2(-tailN.ty, -tailN.tx) - Math.PI / 2 + tailWag;
-      this.tailSprite.scale.set(tailScale);
-
-      // Pectoral sprite flows down-right (+X, +Y) from top-left anchor [0.05, 0.04]
-      const pecDiag = Math.hypot(this.pecFrame.width, this.pecFrame.height);
-      const targetPecLen = this.maxHalfWidth * 2.0 * finScale;
-      const pecScale = targetPecLen / Math.max(1, pecDiag);
-      const pecHeading = Math.atan2(pec.ty, pec.tx);
-
-      // Right side (+n): unflipped (+scale.x), local +X -> +n, local +Y -> -t
-      this.pecRightSprite.position.set(
-        pec.x + pec.nx * pec.halfW * 0.65,
-        pec.y + pec.ny * pec.halfW * 0.65,
-      );
-      this.pecRightSprite.rotation = pecHeading + Math.PI / 2 - flutter;
-      this.pecRightSprite.scale.set(pecScale, pecScale);
-
-      // Left side (-n): horizontally flipped (-scale.x), local -X -> -n, local +Y -> -t
-      this.pecLeftSprite.position.set(
-        pec.x - pec.nx * pec.halfW * 0.65,
-        pec.y - pec.ny * pec.halfW * 0.65,
-      );
-      this.pecLeftSprite.rotation = pecHeading + Math.PI / 2 + flutter;
-      this.pecLeftSprite.scale.set(-pecScale, pecScale);
+      this.tailRoot.x = tailBase.x + tailN.tx * 2;
+      this.tailRoot.y = tailBase.y + tailN.ty * 2;
+      this.tailRoot.tx = tailN.tx;
+      this.tailRoot.ty = tailN.ty;
+      const rear = this.getSpinePoint(7.2);
+      this.sideRoots.forEach((root, i) => {
+        const from = i < 2 ? pec : rear;
+        const side = i % 2 === 0 ? -1 : 1; // the normal points to the fish's right
+        root.x = from.x + from.nx * from.halfW * 0.65 * side;
+        root.y = from.y + from.ny * from.halfW * 0.65 * side;
+        root.tx = from.tx;
+        root.ty = from.ty;
+      });
+      this.fins.update(this.swim, this.tailRoot, this.maxHalfWidth * 2.55 * finScale, this.sideRoots, this.maxHalfWidth * 2.0 * finScale);
     } else {
       this.finsGraphics.visible = true;
-      this.finsSpriteGroup.visible = false;
 
       this.drawButterflyFin(
         fins,
@@ -733,7 +691,7 @@ export class KoiEntity {
     for (let i = 5; i <= 10; i++) {
       const p = this.spine[i];
       const n = this.getSegmentNormal(i);
-      const sway = Math.sin(this.swimPhase - i * 0.65) * 2.8;
+      const sway = Math.sin(this.swimPhase - i * 0.65) * (0.7 + 1.5 * this.swim.effort);
       hi.lineTo(p.x + n.nx * sway, p.y + n.ny * sway);
     }
     hi.stroke({
@@ -849,9 +807,11 @@ export class KoiEntity {
   }
 
   destroy(): void {
+    this.shadowGraphics.destroy({ children: true });
+    this.container.destroy({ children: true });
+    this.fins?.body.destroyGeometry();
+    this.fins = null;
     this.meshRenderer?.destroy();
     this.meshRenderer = null;
-    this.shadowGraphics.destroy();
-    this.container.destroy({ children: true });
   }
 }

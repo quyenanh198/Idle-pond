@@ -1,16 +1,38 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
+import motion from '../../assets/motion/turtle.json';
+import { addPose, decode, getParts, PoseMesh, sample, type Clip } from '../motion/MotionModel';
 import { angleDiff, clamp, lerp } from '../utils/random';
 import { zenGardenAtlas, type AtlasFrameEntry } from '../assets/ZenGardenAtlas';
 
 const TURTLE_FRAME_IDS = ['turtle-01', 'turtle-02', 'turtle-03', 'turtle-04'] as const;
 
+const clip = (name: 'swim' | 'float' | 'look'): Clip => ({
+  frames: motion.clips[name].frames,
+  values: decode(motion.clips[name].data, motion.scale),
+});
+const swim = clip('swim');
+const float = clip('float');
+/** What turning the head to the left adds to the resting pose. */
+const look = clip('look').values.map((v, i) => v - float.values[i]);
+/** Points on screen travelled in one paddling cycle, for a turtle of scale 1. */
+const STRIDE = 24;
+/** Units of the model (100 pixels of the painting) to points on screen. */
+const SIZE = 50 / 3.12;
+
 /**
- * Top-down baby pond turtle swimming gently through the underwater layer.
- * Uses ChatGPT's Zen Garden 1.0 `life.webp` (ART-07) sprites when loaded,
- * with automatic procedural Graphics fallback.
+ * Top-down baby pond turtle swimming gently through the underwater layer. Its legs, head and shell play the model
+ * made in Blender (`blender/turtle.py`); without it, the Zen Garden `life.webp` (ART-07) still, then plain Graphics.
  */
 export class TurtleEntity {
-  readonly shadowGraphics = new Graphics();
+  readonly shadowGraphics = new Container();
+  private shadowShape = new Graphics();
+  private model: PoseMesh | null = null;
+  private readonly resting = new Float32Array(motion.side.length * 2);
+  /** How hard each side paddles. */
+  private leftEffort = 1;
+  private rightEffort = 1;
+  private turnVelocity = 0;
+  private idlePhase = Math.random();
   readonly container = new Container();
   private bodyGraphics = new Graphics();
   private bodySprite: Sprite | null = null;
@@ -36,6 +58,15 @@ export class TurtleEntity {
     this.scale = scale;
     this.variantIndex = variantIndex;
 
+    this.shadowGraphics.addChild(this.shadowShape);
+    const parts = getParts();
+    if (parts) {
+      this.model = new PoseMesh(parts, motion.uvs[Math.abs(variantIndex) % motion.uvs.length], motion.triangles);
+      this.container.addChild(this.model.mesh);
+      this.shadowGraphics.addChild(this.model.createShadow(0x031418));
+      return;
+    }
+
     const frame = zenGardenAtlas.getFrame(
       TURTLE_FRAME_IDS[Math.abs(variantIndex) % TURTLE_FRAME_IDS.length],
     );
@@ -59,7 +90,7 @@ export class TurtleEntity {
     this.wanderTimer -= dt;
     if (this.restTimer > 0) {
       this.restTimer -= dt;
-      this.speed = lerp(this.speed, 3.5, dt * 3);
+      this.speed = lerp(this.speed, 2.5, dt * 1.1);
       this.swimPhase += dt * 1.4;
     } else {
       let nearestFood: { x: number; y: number } | null = null;
@@ -96,29 +127,71 @@ export class TurtleEntity {
       if (this.y > height - margin) sy -= 1.6;
       this.targetAngle = Math.atan2(sy, sx);
 
-      this.swimPhase += dt * (2.6 + this.speed * 0.08);
+      // One cycle of the legs carries the turtle one stride.
+      this.swimPhase += dt * Math.PI * 2 * clamp(this.speed / (STRIDE * this.scale), 0.35, 1.3);
     }
 
     const diff = angleDiff(this.angle, this.targetAngle);
-    this.angle += clamp(diff, -1.2 * dt, 1.2 * dt);
+    const wantedTurn = this.restTimer > 0 ? 0 : clamp(diff * 1.6, -0.95, 0.95);
+    this.turnVelocity += (wantedTurn - this.turnVelocity) * (1 - Math.exp(-dt * 2.6));
+    this.angle += this.turnVelocity * dt;
 
-    this.x = clamp(this.x + Math.cos(this.angle) * this.speed * dt, 26, width - 26);
-    this.y = clamp(this.y + Math.sin(this.angle) * this.speed * dt, 26, height - 26);
+    // To turn, the outer legs do the work.
+    const effort = this.restTimer > 0 ? 0 : clamp(this.speed / 14, 0.4, 1);
+    const turn = clamp(this.turnVelocity / 0.9, -1, 1); // to the right when positive
+    const follow = 1 - Math.exp(-dt * 2.8);
+    this.leftEffort += (effort * (1 - Math.max(0, -turn) * 0.75) - this.leftEffort) * follow;
+    this.rightEffort += (effort * (1 - Math.max(0, turn) * 0.75) - this.rightEffort) * follow;
+    this.idlePhase += dt * 0.32;
+
+    // Each push of the legs carries it forward, then it slows.
+    const drive = Math.max(this.leftEffort, this.rightEffort);
+    const pace = this.speed * lerp(1, sample(motion.surge, this.swimPhase / (Math.PI * 2)), drive * 0.8);
+    this.x = clamp(this.x + Math.cos(this.angle) * pace * dt, 26, width - 26);
+    this.y = clamp(this.y + Math.sin(this.angle) * pace * dt, 26, height - 26);
 
     this.render();
   }
 
+  private renderModel(model: PoseMesh): void {
+    const out = model.positions;
+    const rest = this.resting;
+    const size = SIZE * this.scale;
+    out.fill(0);
+    rest.fill(0);
+    addPose(out, swim, this.swimPhase / (Math.PI * 2), 1);
+    addPose(rest, float, this.idlePhase, 1);
+    const turn = clamp(-this.turnVelocity / 0.9, -1, 1);
+    for (let i = 0; i < motion.side.length; i++) {
+      const paddle = lerp(this.leftEffort, this.rightEffort, motion.side[i]);
+      const forward = lerp(rest[i * 2], out[i * 2], paddle) + look[i * 2] * Math.abs(turn);
+      const left = lerp(rest[i * 2 + 1], out[i * 2 + 1], paddle) + look[i * 2 + 1] * turn;
+      out[i * 2] = forward * size;
+      out[i * 2 + 1] = -left * size;
+    }
+    model.commit();
+    this.container.position.set(this.x, this.y);
+    this.container.rotation = this.angle;
+    this.shadowGraphics.position.set(this.x + this.depth * 14, this.y + this.depth * 18);
+    this.shadowGraphics.rotation = this.angle;
+    this.shadowGraphics.alpha = 0.34;
+  }
+
   private render(): void {
+    if (this.model) {
+      this.renderModel(this.model);
+      return;
+    }
     const g = this.bodyGraphics;
-    const s = this.shadowGraphics;
+    const s = this.shadowShape;
     s.clear();
 
     const r = 15 * this.scale;
     const row = Math.sin(this.swimPhase) * 0.34;
 
     // Offset shadow on riverbed
-    s.position.set(this.x + this.depth * 14, this.y + this.depth * 18);
-    s.rotation = this.angle;
+    this.shadowGraphics.position.set(this.x + this.depth * 14, this.y + this.depth * 18);
+    this.shadowGraphics.rotation = this.angle;
     s.ellipse(0, 0, r * 1.38, r * 1.05).fill({ color: 0x031418, alpha: 0.3 });
 
     if (this.bodySprite && this.spriteFrame) {
@@ -212,8 +285,9 @@ export class TurtleEntity {
   }
 
   destroy(): void {
-    this.shadowGraphics.destroy();
+    this.shadowGraphics.destroy({ children: true });
     this.container.destroy({ children: true });
+    this.model?.destroyGeometry();
   }
 }
 
@@ -227,6 +301,10 @@ export class TurtleManager {
   constructor(shadowLayer: Container, underwaterLayer: Container) {
     this.shadowLayer = shadowLayer;
     this.underwaterLayer = underwaterLayer;
+  }
+
+  getEntities(): TurtleEntity[] {
+    return this.turtles;
   }
 
   resize(width: number, height: number): void {
