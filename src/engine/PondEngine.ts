@@ -1,4 +1,4 @@
-import { Application, Container, type Filter } from 'pixi.js';
+import { Application, Container, type Filter, type Texture } from 'pixi.js';
 import { RiverbedLayer } from './layers/RiverbedLayer';
 import { CausticsLayer } from './layers/CausticsLayer';
 import { WaterSurfaceLayer } from './layers/WaterSurfaceLayer';
@@ -15,6 +15,7 @@ import {
 import { KoiManager } from './koi/KoiManager';
 import { createStarterKoiList } from './koi/koiGenetics';
 import { LotusLayer } from './ecosystem/LotusLayer';
+import { BankLayer } from './layers/BankLayer';
 import { loadParts } from './motion/MotionModel';
 import { TurtleManager } from './ecosystem/TurtleEntity';
 import { FrogManager } from './ecosystem/FrogEntity';
@@ -77,6 +78,13 @@ export class PondEngine {
 
   readonly koiManager: KoiManager;
   readonly lotusLayer: LotusLayer;
+  // On and above the water, from the surface up.
+  private readonly swimmingLayer = new Container();
+  private readonly bankLayer = new BankLayer();
+  private readonly padLayer = new Container();
+  private readonly bloomLayer = new Container();
+  private readonly perchLayer = new Container();
+  private readonly foodLayer = new Container();
   private artLoaded = false;
   private earlyCounts: PondDecorCounts | null = null;
   readonly turtleManager: TurtleManager;
@@ -117,11 +125,19 @@ export class PondEngine {
     this.airborneLayer.label = 'airborne-layer';
 
     this.koiManager = new KoiManager(this.shadowLayer, this.underwaterLayer);
-    this.lotusLayer = new LotusLayer(this.shadowLayer, this.floatingLayer);
+    this.floatingLayer.addChild(
+      this.swimmingLayer,
+      this.bankLayer.container,
+      this.padLayer,
+      this.bloomLayer,
+      this.perchLayer,
+      this.foodLayer,
+    );
+    this.lotusLayer = new LotusLayer(this.shadowLayer, this.padLayer, this.bloomLayer);
     this.turtleManager = new TurtleManager(this.shadowLayer, this.underwaterLayer);
-    this.frogManager = new FrogManager(this.floatingLayer);
+    this.frogManager = new FrogManager(this.perchLayer, this.swimmingLayer);
     this.butterflyManager = new ButterflyManager(this.airborneLayer);
-    this.foodManager = new FoodManager(this.floatingLayer);
+    this.foodManager = new FoodManager(this.foodLayer);
     this.weatherLayer = new WeatherLayer(this.airborneLayer);
     this.shorelineLayer = new ShorelineLayer(this.airborneLayer);
 
@@ -198,6 +214,7 @@ export class PondEngine {
     this.causticsLayerObj.resize(this.width, this.height);
     this.waterSurfaceLayerObj.resize(this.width, this.height);
     this.koiManager.resize(this.width, this.height);
+    this.bankLayer.resize(this.width, this.height);
     this.lotusLayer.resize(this.width, this.height);
     this.turtleManager.resize(this.width, this.height);
     this.frogManager.resize(this.width, this.height);
@@ -297,11 +314,21 @@ export class PondEngine {
     const reqId = ++this.currentThemeReq;
     if (theme === 'default') {
       this.riverbedLayerObj.setThemeBackground(null);
+      this.setBank(null);
       return;
     }
-    const tex = await zenGardenAtlas.loadThemeBackground(theme);
+    const [tex, bank] = await Promise.all([
+      zenGardenAtlas.loadThemeBackground(theme),
+      zenGardenAtlas.loadThemeBank(theme),
+    ]);
     if (this.destroyed || reqId !== this.currentThemeReq) return;
     this.riverbedLayerObj.setThemeBackground(tex);
+    this.setBank(tex && bank);
+  }
+
+  private setBank(texture: Texture | null): void {
+    this.bankLayer.setTexture(texture);
+    this.lotusLayer.avoidBanks(texture ? (x, y) => this.bankLayer.covers(x, y) : null);
   }
 
   setTimeScale(scale: number): void {
@@ -448,6 +475,7 @@ export class PondEngine {
       this.causticsLayerObj.resize(this.width, this.height);
       this.waterSurfaceLayerObj.resize(this.width, this.height);
       this.koiManager.resize(this.width, this.height);
+      this.bankLayer.resize(this.width, this.height);
       this.lotusLayer.resize(this.width, this.height);
       this.turtleManager.resize(this.width, this.height);
       this.frogManager.resize(this.width, this.height);
@@ -537,7 +565,7 @@ export class PondEngine {
       // Gentle occasional ambient breeze ripples
       this.ambientRippleTimer -= dt;
       if (this.ambientRippleTimer <= 0) {
-        this.ambientRippleTimer = 1.8 + Math.random() * 2.6;
+        this.ambientRippleTimer = 4 + Math.random() * 5;
         this.spawnRipple(
           this.width * (0.15 + Math.random() * 0.7),
           this.height * (0.15 + Math.random() * 0.7),

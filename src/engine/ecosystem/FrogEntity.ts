@@ -19,7 +19,7 @@ const swim = clip('swim');
 const SIZE = 28 / 2.7;
 /** Points travelled in one swimming kick. */
 const STRIDE = 46;
-const SWIM_SPEED = 50;
+const SWIM_SPEED = 34;
 /** The part of the leap spent off the ground. */
 const TAKEOFF = 0.18;
 const LANDING = 0.86;
@@ -64,7 +64,7 @@ export class FrogEntity {
   rippleTimer = 0;
   breathPhase = Math.random() * Math.PI * 2;
   blinkTimer = 2 + Math.random() * 4;
-  autoHopTimer = 14 + Math.random() * 14;
+  autoHopTimer = 25 + Math.random() * 45;
 
   constructor(pad?: LotusPadAnchor, variantIndex = 0) {
     if (pad) {
@@ -129,8 +129,6 @@ export class FrogEntity {
     this.jumpProgress = 0;
     this.jumpFromX = this.x;
     this.jumpFromY = this.y;
-    // A swimming frog passes under the pads; one that jumps goes over them.
-    this.container.parent?.addChild(this.container);
     this.leapTime = 0.42 + Math.hypot(this.jumpToX - this.x, this.jumpToY - this.y) / 520;
     this.change();
   }
@@ -157,7 +155,7 @@ export class FrogEntity {
     taken: ReadonlySet<number> = new Set(),
   ): void {
     this.changing = Math.max(0, this.changing - dt * 5);
-    this.breathPhase += dt * 2.4;
+    this.breathPhase += dt * 1.5;
     this.blinkTimer -= dt;
     if (this.blinkTimer < -0.18) {
       this.blinkTimer = 3 + Math.random() * 4.5;
@@ -174,7 +172,7 @@ export class FrogEntity {
 
       this.autoHopTimer -= dt;
       if (this.autoHopTimer <= 0) {
-        this.autoHopTimer = 18 + Math.random() * 18;
+        this.autoHopTimer = 40 + Math.random() * 50;
         this.triggerLeap(width, height, pads, onSplash);
       }
     } else if (this.state === 'aiming') {
@@ -197,7 +195,7 @@ export class FrogEntity {
       if (this.leapToPad ? this.jumpProgress >= 1 : air >= 1) {
         if (this.leapToPad) {
           this.state = 'sitting';
-          this.autoHopTimer = 16 + Math.random() * 16;
+          this.autoHopTimer = 40 + Math.random() * 50;
           onSplash?.(this.x, this.y, 0.55);
         } else {
           this.state = 'swimming';
@@ -380,12 +378,15 @@ export class FrogEntity {
 
 export class FrogManager {
   private frogs: FrogEntity[] = [];
-  private floatingLayer: Container;
+  private perchLayer: Container;
+  /** Under the pads. */
+  private swimmingLayer: Container;
   private width = 1280;
   private height = 720;
 
-  constructor(floatingLayer: Container) {
-    this.floatingLayer = floatingLayer;
+  constructor(perchLayer: Container, swimmingLayer: Container) {
+    this.perchLayer = perchLayer;
+    this.swimmingLayer = swimmingLayer;
   }
 
   getEntities(): FrogEntity[] {
@@ -401,18 +402,16 @@ export class FrogManager {
     const target = Math.max(0, Math.min(8, count));
     while (this.frogs.length > target) {
       const f = this.frogs.pop()!;
-      this.floatingLayer.removeChild(f.container);
+      f.container.removeFromParent();
       f.destroy();
     }
     while (this.frogs.length < target) {
       const used = new Set(this.frogs.map((f) => f.padId));
       const pad = pads.find((p) => !used.has(p.id) && !p.hasFlower) ?? pads[this.frogs.length % Math.max(1, pads.length)];
       const frog = new FrogEntity(pad, this.frogs.length);
-      this.floatingLayer.addChild(frog.container);
+      this.perchLayer.addChild(frog.container);
       this.frogs.push(frog);
     }
-    // Pads added since then lie under the frogs, not over them.
-    for (const f of this.frogs) if (f.state !== 'swimming') this.floatingLayer.addChild(f.container);
   }
 
   /**
@@ -453,6 +452,9 @@ export class FrogManager {
     for (const f of this.frogs) {
       const taken = new Set(this.frogs.filter((other) => other !== f && other.state !== 'swimming').map((other) => other.padId));
       f.update(dt, this.width, this.height, pads, onSplash, taken);
+      // A swimming frog passes under the pads; one that sits or jumps is above them.
+      const layer = f.state === 'swimming' ? this.swimmingLayer : this.perchLayer;
+      if (f.container.parent !== layer) layer.addChild(f.container);
     }
   }
 

@@ -4,8 +4,9 @@ import { BookOpen, Fish, Lock, X } from 'lucide-react';
 import { SHOP_LIMITS, usePondStore } from '../store/usePondStore';
 import {
   ALL_PATTERN_TYPES,
-  getGrowthLabel,
+  FULL_GROWN,
   KOI_BREEDS,
+  koiLength,
   koiScore,
   makeGenome,
   RARITY_META,
@@ -103,12 +104,12 @@ export function FishCollectionModal() {
                       </span>
                     </div>
                     <div className="text-xs text-stone-300/85 truncate mt-0.5">
-                      {varietyName(k.genome)} · {getGrowthLabel(k.growth)} · {koiScore(k.genome)} điểm
+                      {varietyName(k.genome)} · {koiLength(k)} cm · {koiScore(k.genome)} điểm
                     </div>
                     <div className="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-teal-300 to-emerald-300"
-                        style={{ width: `${Math.round(k.growth * 100)}%` }}
+                        style={{ width: `${Math.round((k.growth / FULL_GROWN) * 100)}%` }}
                       />
                     </div>
                   </div>

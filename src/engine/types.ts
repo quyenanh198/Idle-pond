@@ -82,7 +82,7 @@ export interface KoiRecord {
   id: string;
   name: string;
   genome: KoiGenome;
-  growth: number; // 0..1 (1 = full adult)
+  growth: number; // 0.32 newly hatched, 0.78 adult, then slowly on towards FULL_GROWN
   bornAt: number;
   parentIds?: [string, string];
   mealsEaten: number;

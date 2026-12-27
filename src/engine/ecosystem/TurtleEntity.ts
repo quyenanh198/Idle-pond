@@ -90,7 +90,7 @@ export class TurtleEntity {
     this.wanderTimer -= dt;
     if (this.restTimer > 0) {
       this.restTimer -= dt;
-      this.speed = lerp(this.speed, 2.5, dt * 1.1);
+      this.speed = lerp(this.speed, 1.6, dt * 0.7);
       this.swimPhase += dt * 1.4;
     } else {
       let nearestFood: { x: number; y: number } | null = null;
@@ -105,17 +105,17 @@ export class TurtleEntity {
 
       if (nearestFood) {
         this.targetAngle = Math.atan2(nearestFood.y - this.y, nearestFood.x - this.x);
-        this.speed = lerp(this.speed, 28, dt * 2.2);
+        this.speed = lerp(this.speed, 25, dt * 1.6);
       } else {
         if (this.wanderTimer <= 0) {
-          this.wanderTimer = 3.2 + Math.random() * 4.5;
-          if (Math.random() < 0.25) {
-            this.restTimer = 2.4 + Math.random() * 3.0;
+          this.wanderTimer = 7 + Math.random() * 8;
+          if (Math.random() < 0.38) {
+            this.restTimer = 6 + Math.random() * 8;
           } else {
-            this.targetAngle = this.angle + (Math.random() - 0.5) * 1.4;
+            this.targetAngle = this.angle + (Math.random() - 0.5) * 1.6;
           }
         }
-        this.speed = lerp(this.speed, 16, dt * 2);
+        this.speed = lerp(this.speed, 10, dt * 1);
       }
 
       const margin = 80;
@@ -128,21 +128,21 @@ export class TurtleEntity {
       this.targetAngle = Math.atan2(sy, sx);
 
       // One cycle of the legs carries the turtle one stride.
-      this.swimPhase += dt * Math.PI * 2 * clamp(this.speed / (STRIDE * this.scale), 0.35, 1.3);
+      this.swimPhase += dt * Math.PI * 2 * clamp(this.speed / (STRIDE * this.scale), 0.26, 1.2);
     }
 
     const diff = angleDiff(this.angle, this.targetAngle);
-    const wantedTurn = this.restTimer > 0 ? 0 : clamp(diff * 1.6, -0.95, 0.95);
-    this.turnVelocity += (wantedTurn - this.turnVelocity) * (1 - Math.exp(-dt * 2.6));
+    const wantedTurn = this.restTimer > 0 ? 0 : clamp(diff * 0.9, -0.5, 0.5);
+    this.turnVelocity += (wantedTurn - this.turnVelocity) * (1 - Math.exp(-dt * 1.5));
     this.angle += this.turnVelocity * dt;
 
     // To turn, the outer legs do the work.
-    const effort = this.restTimer > 0 ? 0 : clamp(this.speed / 14, 0.4, 1);
-    const turn = clamp(this.turnVelocity / 0.9, -1, 1); // to the right when positive
+    const effort = this.restTimer > 0 ? 0 : clamp(this.speed / 12, 0.4, 1);
+    const turn = clamp(this.turnVelocity / 0.5, -1, 1); // to the right when positive
     const follow = 1 - Math.exp(-dt * 2.8);
     this.leftEffort += (effort * (1 - Math.max(0, -turn) * 0.75) - this.leftEffort) * follow;
     this.rightEffort += (effort * (1 - Math.max(0, turn) * 0.75) - this.rightEffort) * follow;
-    this.idlePhase += dt * 0.32;
+    this.idlePhase += dt * 0.17;
 
     // Each push of the legs carries it forward, then it slows.
     const drive = Math.max(this.leftEffort, this.rightEffort);
@@ -161,7 +161,7 @@ export class TurtleEntity {
     rest.fill(0);
     addPose(out, swim, this.swimPhase / (Math.PI * 2), 1);
     addPose(rest, float, this.idlePhase, 1);
-    const turn = clamp(-this.turnVelocity / 0.9, -1, 1);
+    const turn = clamp(-this.turnVelocity / 0.6, -1, 1);
     for (let i = 0; i < motion.side.length; i++) {
       const paddle = lerp(this.leftEffort, this.rightEffort, motion.side[i]);
       const forward = lerp(rest[i * 2], out[i * 2], paddle) + look[i * 2] * Math.abs(turn);

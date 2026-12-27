@@ -4,6 +4,8 @@ import {
   createStarterKoiList,
   generateKoiName,
   generateRandomGenome,
+  growByMeal,
+  growByTime,
   RARITY_META,
   upgradeKoiRecord,
 } from '../engine/koi/koiGenetics';
@@ -46,6 +48,8 @@ interface SavedState {
   koiDex: KoiPatternType[];
   /** Fry waiting for the player to choose one. */
   clutch: KoiRecord[];
+  /** When adults were last given their growth over time. */
+  agedAt: number;
   timeOfDay: TimeOfDay;
   weather: WeatherMode;
   pondTheme: PondThemeId;
@@ -61,6 +65,12 @@ const DEFAULT_AUDIO: AudioVolumes = {
   chimes: 0.65,
 };
 
+/** The most time away that counts, so a wrong clock cannot make giants. */
+const MAX_AWAY_MS = 30 * 86_400_000;
+
+const aged = (koi: KoiRecord[], ms: number): KoiRecord[] =>
+  koi.map((k) => ({ ...k, growth: growByTime(k.growth, Math.min(ms, MAX_AWAY_MS)) }));
+
 function loadInitialState(): SavedState {
   const starterKoi = createStarterKoiList();
   const defaults: SavedState = {
@@ -74,6 +84,7 @@ function loadInitialState(): SavedState {
     },
     koiDex: Array.from(new Set(starterKoi.map((k) => k.genome.patternType))),
     clutch: [],
+    agedAt: Date.now(),
     timeOfDay: 'noon',
     weather: 'clear',
     pondTheme: 'default',
@@ -85,9 +96,12 @@ function loadInitialState(): SavedState {
     if (!parsed || !Array.isArray(parsed.koiList) || parsed.koiList.length === 0) {
       return defaults;
     }
+    // Time away counts too. This is not saved here: opening a pond must not by itself be a change to send.
+    const now = Date.now();
+    const agedAt = typeof parsed.agedAt === 'number' ? parsed.agedAt : now;
     return {
       dewDrops: typeof parsed.dewDrops === 'number' ? parsed.dewDrops : defaults.dewDrops,
-      koiList: parsed.koiList.map(upgradeKoiRecord),
+      koiList: aged(parsed.koiList.map(upgradeKoiRecord), now - agedAt),
       decor: {
         lotusCount: parsed.decor?.lotusCount ?? defaults.decor.lotusCount,
         turtleCount: parsed.decor?.turtleCount ?? defaults.decor.turtleCount,
@@ -96,6 +110,7 @@ function loadInitialState(): SavedState {
       },
       koiDex: Array.isArray(parsed.koiDex) ? parsed.koiDex : defaults.koiDex,
       clutch: Array.isArray(parsed.clutch) ? parsed.clutch.map(upgradeKoiRecord) : [],
+      agedAt: now,
       timeOfDay: parsed.timeOfDay ?? defaults.timeOfDay,
       weather: parsed.weather ?? defaults.weather,
       pondTheme: parsed.pondTheme ?? defaults.pondTheme,
@@ -122,6 +137,8 @@ export interface PondStoreState extends SavedState {
   // Actions
   addDew: (amount: number) => void;
   recordKoiMeal: (koiId: string) => number;
+  /** Adds the growth of the time since the last call, for a pond left open. */
+  ageKoi: () => void;
   selectKoi: (id: string | null) => void;
   renameKoi: (id: string, name: string) => void;
   /** Pays for a clutch and lays it; false when it cannot be paid for. */
@@ -157,6 +174,7 @@ const saveSnapshot = (state: PondStoreState) => {
     decor: state.decor,
     koiDex: state.koiDex,
     clutch: state.clutch,
+    agedAt: state.agedAt,
     timeOfDay: state.timeOfDay,
     weather: state.weather,
     pondTheme: state.pondTheme,
@@ -197,7 +215,7 @@ export const usePondStore = create<PondStoreState>((set, get) => ({
         return {
           ...k,
           mealsEaten: k.mealsEaten + 1,
-          growth: Math.min(1, k.growth + 0.045),
+          growth: growByMeal(k.growth),
         };
       });
       const next = {
@@ -210,6 +228,14 @@ export const usePondStore = create<PondStoreState>((set, get) => ({
     });
     return earned;
   },
+
+  ageKoi: () =>
+    set((state) => {
+      const now = Date.now();
+      const next = { koiList: aged(state.koiList, now - state.agedAt), agedAt: now };
+      saveSnapshot({ ...state, ...next });
+      return next;
+    }),
 
   selectKoi: (id) => set({ selectedKoiId: id }),
 

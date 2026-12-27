@@ -155,6 +155,12 @@ export default function App() {
 
   useEffect(() => {
     if (fixtureRef.current) return;
+    const timer = window.setInterval(usePondStore.getState().ageKoi, 120_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (fixtureRef.current) return;
     engineRef.current?.setDecorCounts(decor);
   }, [decor]);
 

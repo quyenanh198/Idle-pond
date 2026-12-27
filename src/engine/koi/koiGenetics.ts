@@ -84,15 +84,36 @@ export function generateKoiName(seed?: number): string {
 
 export function getGrowthStage(growth: number): GrowthStage {
   if (growth < 0.42) return 'fry';
-  if (growth < 0.78) return 'juvenile';
+  if (growth < ADULT) return 'juvenile';
   return 'adult';
+}
+
+/** Growth at which a koi can breed. */
+export const ADULT = 0.78;
+/** What a koi's growth creeps up to over the years; 1 is a young adult raised on food alone. */
+export const FULL_GROWN = 1.75;
+
+/** Growth after a meal: quick for the young, slight for adults. */
+export function growByMeal(growth: number): number {
+  return growth < ADULT ? growth + 0.045 : growth + (FULL_GROWN - growth) * 0.008;
+}
+
+/** An adult keeps growing on its own, ever more slowly: a third of what is left in about three days. */
+export function growByTime(growth: number, ms: number): number {
+  if (growth < ADULT || ms <= 0) return growth;
+  return FULL_GROWN - (FULL_GROWN - growth) * Math.exp(-ms / (7.4 * 86_400_000));
+}
+
+/** Length a koi of this size would have in a real pond. */
+export function koiLength(record: KoiRecord): number {
+  return Math.round((16 + (record.growth - 0.32) * 54) * (0.94 + 0.12 * record.genome.traits.body));
 }
 
 export function getGrowthLabel(growth: number): string {
   const stage = getGrowthStage(growth);
   if (stage === 'fry') return 'Cá con';
   if (stage === 'juvenile') return 'Đang lớn';
-  return 'Trưởng thành';
+  return growth > 1.25 ? 'Cá lớn' : 'Trưởng thành';
 }
 
 export function createKoiId(): string {

@@ -1,6 +1,7 @@
 import type { Container } from 'pixi.js';
 import type { KoiRecord } from '../types';
 import { KoiEntity } from './KoiEntity';
+import { koiScale } from './koiPattern';
 import { clamp } from '../utils/random';
 
 export interface FoodTarget {
@@ -109,11 +110,11 @@ export class KoiManager {
     let overlaps = 0;
     for (let i = 0; i < this.entities.length; i++) {
       const a = this.entities[i];
-      const ra = 14.5 * (0.58 + a.record.growth * 0.56);
+      const ra = 14.5 * koiScale(a.record.growth);
       for (let j = i + 1; j < this.entities.length; j++) {
         const b = this.entities[j];
         if (Math.abs(a.depth - b.depth) > 0.25) continue;
-        const rb = 14.5 * (0.58 + b.record.growth * 0.56);
+        const rb = 14.5 * koiScale(b.record.growth);
         if (Math.hypot(a.x - b.x, a.y - b.y) < ra + rb) {
           overlaps++;
         }
@@ -196,7 +197,7 @@ export class KoiManager {
     onPassiveDew?: (x: number, y: number, koiId: string) => void,
     onWake?: (x: number, y: number, angle: number, size: number) => void,
   ): void {
-    const margin = Math.min(92, Math.min(this.width, this.height) * 0.12);
+    const margin = Math.min(110, Math.min(this.width, this.height) * 0.15);
 
     for (let i = 0; i < this.entities.length; i++) {
       const k = this.entities[i];
@@ -228,7 +229,7 @@ export class KoiManager {
       let alignY = 0;
       let neighbors = 0;
 
-      const selfScale = 0.58 + k.record.growth * 0.56;
+      const selfScale = koiScale(k.record.growth);
       const selfBodyLen = 82 * selfScale;
 
       for (let j = 0; j < this.entities.length; j++) {
@@ -238,7 +239,7 @@ export class KoiManager {
         const dy = k.y - other.y;
         const d = Math.hypot(dx, dy);
 
-        const otherScale = 0.58 + other.record.growth * 0.56;
+        const otherScale = koiScale(other.record.growth);
         const otherBodyLen = 82 * otherScale;
         // Size-aware separation radius scaled down gently when swimming at different depths
         const sepRadius = (selfBodyLen + otherBodyLen) * 0.58;
@@ -280,11 +281,15 @@ export class KoiManager {
           steerY += (dy / d) * w;
         }
       } else if (k.wanderTimer <= 0) {
-        k.wanderTimer = 1.8 + Math.random() * 2.8;
-        const wanderAngle = k.angle + (Math.random() - 0.5) * 1.3;
-        steerX += Math.cos(wanderAngle) * 1.1;
-        steerY += Math.sin(wanderAngle) * 1.1;
+        k.wanderTimer = 9 + Math.random() * 11;
         k.targetDepth = 0.54 + Math.random() * 0.45;
+      }
+
+      // Wandering is one long, slow curve after another, never a sudden change of mind.
+      if (!k.interestPoint) {
+        const bend = k.wanderBend(dt);
+        steerX -= Math.sin(k.angle) * bend;
+        steerY += Math.cos(k.angle) * bend;
       }
 
       // Soft shoreline avoidance
@@ -301,16 +306,16 @@ export class KoiManager {
       k.render();
 
       // Emit delicate silvery swimming wake arcs only when moving near the surface (G3.4)
-      if (onWake && k.speed > 18 && k.depth < 0.78) {
+      if (onWake && k.speed > 21 && k.depth < 0.78) {
         k.wakeTimer -= dt;
         if (k.wakeTimer <= 0) {
-          k.wakeTimer = 0.5 + Math.random() * 0.32;
+          k.wakeTimer = 0.9 + Math.random() * 0.8;
           const speedScale = clamp(k.speed / 36, 0.75, 1.25);
           onWake(
             k.x,
             k.y,
             k.angle + Math.PI,
-            (0.68 + k.record.growth * 0.42) * speedScale,
+            (0.68 + Math.min(1.2, k.record.growth) * 0.42) * speedScale,
           );
         }
       }

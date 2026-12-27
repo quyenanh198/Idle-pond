@@ -77,6 +77,12 @@ class ZenGardenAtlasLoader {
     return this.extras.get(id) ?? null;
   }
 
+  /** The part of a background that stands above the water. */
+  async loadThemeBank(id: string): Promise<Texture | null> {
+    if (!/^bg[0-6]$/.test(id)) return null;
+    return (await Assets.load<Texture>(`${BASE_PATH}/${id}-bank.webp`).catch(() => null)) ?? null;
+  }
+
   async loadThemeBackground(id: string): Promise<Texture | null> {
     if (!/^bg[0-6]$/.test(id)) return null;
     const cached = this.extras.get(id);

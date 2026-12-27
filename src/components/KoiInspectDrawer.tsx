@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { Check, Dna, Pencil, X } from 'lucide-react';
 import { usePondStore } from '../store/usePondStore';
 import {
+  FULL_GROWN,
   getGrowthLabel,
   getGrowthStage,
   KOI_BREEDS,
+  koiLength,
   koiScore,
   qualityParts,
   RARITY_META,
@@ -37,7 +39,7 @@ export function KoiInspectDrawer() {
   const rarity = RARITY_META[koi.genome.rarity];
   const hidden = hiddenGenes(koi.genome.genes);
   const isAdult = getGrowthStage(koi.growth) === 'adult';
-  const pct = Math.round(koi.growth * 100);
+  const pct = Math.round((koi.growth / FULL_GROWN) * 100);
 
   const saveName = () => {
     renameKoi(koi.id, draftName);
@@ -126,8 +128,8 @@ export function KoiInspectDrawer() {
       {/* Growth bar */}
       <div className="mt-3">
         <div className="flex items-center justify-between text-xs text-stone-300 mb-1">
-          <span>Độ lớn</span>
-          <span className="tabular-nums">{pct}%</span>
+          <span>Chiều dài</span>
+          <span className="tabular-nums">{koiLength(koi)} cm</span>
         </div>
         <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
           <div

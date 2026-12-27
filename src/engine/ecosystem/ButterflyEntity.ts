@@ -65,13 +65,13 @@ export class ButterflyEntity {
     if (this.restingTimer > 0) {
       this.restingTimer -= dt;
       this.altitude = Math.max(0, this.altitude - dt * 2.2);
-      this.flapPhase += dt * 1.9; // slow gentle wing breathing while resting
+      this.flapPhase += dt * 1.1; // slow gentle wing breathing while resting
       this.render();
       return;
     }
 
     this.altitude = Math.min(1, this.altitude + dt * 2.0);
-    this.flapPhase += dt * 14.5;
+    this.flapPhase += dt * 9.5;
     this.retargetTimer -= dt;
 
     const dx = this.targetX - this.x;
@@ -81,7 +81,7 @@ export class ButterflyEntity {
     if (dist < 18 || this.retargetTimer <= 0) {
       const landOnFlower = flowerAnchors.length > 0 && Math.random() < 0.42;
       if (landOnFlower && dist < 24) {
-        this.restingTimer = 3.5 + Math.random() * 4.5;
+        this.restingTimer = 9 + Math.random() * 12;
       }
       if (flowerAnchors.length > 0 && Math.random() < 0.55) {
         const flower = flowerAnchors[Math.floor(Math.random() * flowerAnchors.length)];
@@ -91,14 +91,14 @@ export class ButterflyEntity {
         this.targetX = 60 + Math.random() * Math.max(120, width - 120);
         this.targetY = 60 + Math.random() * Math.max(120, height - 120);
       }
-      this.retargetTimer = 3.5 + Math.random() * 4.5;
+      this.retargetTimer = 7 + Math.random() * 8;
     }
 
     const desiredAngle = Math.atan2(dy, dx) + Math.sin(this.flapPhase * 0.12) * 0.35;
     const diff = angleDiff(this.angle, desiredAngle);
-    this.angle += clamp(diff, -3.2 * dt, 3.2 * dt);
+    this.angle += clamp(diff, -1.7 * dt, 1.7 * dt);
 
-    const speed = 38 + Math.sin(this.flapPhase * 0.25) * 14;
+    const speed = 25 + Math.sin(this.flapPhase * 0.25) * 8;
     this.x += Math.cos(this.angle) * speed * dt;
     this.y += Math.sin(this.angle) * speed * dt;
 
