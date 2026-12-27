@@ -4,7 +4,17 @@ import { CausticsLayer } from './layers/CausticsLayer';
 import { WaterSurfaceLayer } from './layers/WaterSurfaceLayer';
 import { KoiManager } from './koi/KoiManager';
 import { createStarterKoiList } from './koi/koiGenetics';
-import type { ActiveTool, KoiRecord, TimeOfDay, WeatherMode } from './types';
+import { LotusLayer } from './ecosystem/LotusLayer';
+import { TurtleManager } from './ecosystem/TurtleEntity';
+import { FrogManager } from './ecosystem/FrogEntity';
+import { ButterflyManager } from './ecosystem/ButterflyEntity';
+import type {
+  ActiveTool,
+  KoiRecord,
+  PondDecorCounts,
+  TimeOfDay,
+  WeatherMode,
+} from './types';
 
 /**
  * Core PixiJS v8 Pond Engine.
@@ -24,6 +34,10 @@ export class PondEngine {
   readonly lightingLayer = new Container();
 
   readonly koiManager: KoiManager;
+  readonly lotusLayer: LotusLayer;
+  readonly turtleManager: TurtleManager;
+  readonly frogManager: FrogManager;
+  readonly butterflyManager: ButterflyManager;
 
   private width = window.innerWidth;
   private height = window.innerHeight;
@@ -53,6 +67,10 @@ export class PondEngine {
     this.lightingLayer.label = 'lighting-layer';
 
     this.koiManager = new KoiManager(this.shadowLayer, this.underwaterLayer);
+    this.lotusLayer = new LotusLayer(this.shadowLayer, this.floatingLayer);
+    this.turtleManager = new TurtleManager(this.shadowLayer, this.underwaterLayer);
+    this.frogManager = new FrogManager(this.floatingLayer);
+    this.butterflyManager = new ButterflyManager(this.airborneLayer);
 
     this.handleResizeBound = this.handleResize.bind(this);
     this.handlePointerDownBound = this.onPointerDown.bind(this);
@@ -98,7 +116,18 @@ export class PondEngine {
     this.causticsLayerObj.resize(this.width, this.height);
     this.waterSurfaceLayerObj.resize(this.width, this.height);
     this.koiManager.resize(this.width, this.height);
+    this.lotusLayer.resize(this.width, this.height);
+    this.turtleManager.resize(this.width, this.height);
+    this.frogManager.resize(this.width, this.height);
+    this.butterflyManager.resize(this.width, this.height);
+
     this.koiManager.syncRecords(createStarterKoiList());
+    this.setDecorCounts({
+      lotusCount: 12,
+      turtleCount: 2,
+      frogCount: 2,
+      butterflyCount: 3,
+    });
 
     // Subtle welcome ripples on load
     this.waterSurfaceLayerObj.spawnRipple(this.width * 0.48, this.height * 0.5, 1.1);
@@ -153,6 +182,13 @@ export class PondEngine {
     this.koiManager.setSelectedKoi(id);
   }
 
+  setDecorCounts(counts: PondDecorCounts): void {
+    this.lotusLayer.setCount(counts.lotusCount);
+    this.turtleManager.setCount(counts.turtleCount);
+    this.frogManager.setCount(counts.frogCount, this.lotusLayer.getPadAnchors());
+    this.butterflyManager.setCount(counts.butterflyCount);
+  }
+
   spawnRipple(x: number, y: number, strength = 1, tint?: number): void {
     this.waterSurfaceLayerObj.spawnRipple(x, y, strength, tint);
   }
@@ -169,10 +205,18 @@ export class PondEngine {
     this.isPointerDown = true;
     const { x, y } = this.getCanvasPoint(e);
     if (this.activeTool === 'ripple') {
-      const hitKoi = this.koiManager.hitTest(x, y);
-      this.koiManager.setSelectedKoi(hitKoi);
-      this.spawnRipple(x, y, hitKoi ? 0.9 : 1.15);
-      this.koiManager.attractToPoint(x, y, 320, 0.95);
+      const clickedFrog = this.frogManager.tryClickFrog(
+        x,
+        y,
+        this.lotusLayer.getPadAnchors(),
+        (sx, sy, st) => this.spawnRipple(sx, sy, st),
+      );
+      if (!clickedFrog) {
+        const hitKoi = this.koiManager.hitTest(x, y);
+        this.koiManager.setSelectedKoi(hitKoi);
+        this.spawnRipple(x, y, hitKoi ? 0.9 : 1.15);
+        this.koiManager.attractToPoint(x, y, 320, 0.95);
+      }
     }
     this.lastDragRippleAt = performance.now();
   }
@@ -202,6 +246,10 @@ export class PondEngine {
     this.causticsLayerObj.resize(this.width, this.height);
     this.waterSurfaceLayerObj.resize(this.width, this.height);
     this.koiManager.resize(this.width, this.height);
+    this.lotusLayer.resize(this.width, this.height);
+    this.turtleManager.resize(this.width, this.height);
+    this.frogManager.resize(this.width, this.height);
+    this.butterflyManager.resize(this.width, this.height);
   }
 
   private update(): void {
@@ -211,7 +259,17 @@ export class PondEngine {
     if (dt > 0) {
       this.causticsLayerObj.update(dt);
       this.koiManager.update(dt);
+      this.turtleManager.update(dt);
       this.waterSurfaceLayerObj.update(dt);
+      this.lotusLayer.update(dt, (lx, ly) =>
+        this.waterSurfaceLayerObj.getRippleForceAt(lx, ly),
+      );
+      this.frogManager.update(
+        dt,
+        this.lotusLayer.getPadAnchors(),
+        (sx, sy, st) => this.spawnRipple(sx, sy, st),
+      );
+      this.butterflyManager.update(dt, this.lotusLayer.getFlowerAnchors());
 
       // Gentle occasional ambient breeze ripples
       this.ambientRippleTimer -= dt;
@@ -243,6 +301,10 @@ export class PondEngine {
       window.removeEventListener('resize', this.handleResizeBound);
 
       this.koiManager.destroy();
+      this.lotusLayer.destroy();
+      this.turtleManager.destroy();
+      this.frogManager.destroy();
+      this.butterflyManager.destroy();
       this.riverbedLayerObj.destroy();
       this.causticsLayerObj.destroy();
       this.waterSurfaceLayerObj.destroy();
