@@ -11,7 +11,7 @@ export interface LotusPadAnchor {
 
 interface LotusPadItem {
   id: number;
-  normX: number; // normalized cluster anchor (0..1)
+  normX: number;
   normY: number;
   baseX: number;
   baseY: number;
@@ -20,13 +20,10 @@ interface LotusPadItem {
   vx: number;
   vy: number;
   radius: number;
-  rotation: number;
   notchAngle: number;
   swayPhase: number;
   swaySpeed: number;
-  tintVariant: number;
   hasFlower: boolean;
-  flowerType: 'pink' | 'white' | 'blush' | 'bud';
   flowerAngle: number;
   flowerScale: number;
   shadow: Graphics;
@@ -34,34 +31,43 @@ interface LotusPadItem {
   flowerGfx: Graphics | null;
 }
 
-// Curated scenic corner & rim spots so the center stays open for viewing koi
-const CLUSTER_SPOTS: Array<{ nx: number; ny: number; r: number; flower?: LotusPadItem['flowerType'] }> = [
-  { nx: 0.11, ny: 0.18, r: 44, flower: 'pink' },
-  { nx: 0.17, ny: 0.25, r: 34 },
-  { nx: 0.08, ny: 0.29, r: 30, flower: 'bud' },
-  { nx: 0.88, ny: 0.21, r: 46, flower: 'white' },
-  { nx: 0.82, ny: 0.14, r: 33 },
-  { nx: 0.91, ny: 0.31, r: 28 },
-  { nx: 0.14, ny: 0.81, r: 42, flower: 'blush' },
-  { nx: 0.21, ny: 0.86, r: 31 },
-  { nx: 0.07, ny: 0.72, r: 35 },
-  { nx: 0.86, ny: 0.79, r: 48, flower: 'pink' },
-  { nx: 0.79, ny: 0.86, r: 35, flower: 'bud' },
-  { nx: 0.92, ny: 0.69, r: 29 },
-  // Extra purchasable lotus spots
-  { nx: 0.26, ny: 0.13, r: 36, flower: 'white' },
-  { nx: 0.73, ny: 0.12, r: 38, flower: 'pink' },
-  { nx: 0.29, ny: 0.88, r: 34, flower: 'blush' },
-  { nx: 0.71, ny: 0.89, r: 37, flower: 'white' },
-  { nx: 0.07, ny: 0.50, r: 36, flower: 'pink' },
-  { nx: 0.93, ny: 0.49, r: 34, flower: 'blush' },
-  { nx: 0.35, ny: 0.19, r: 28 },
-  { nx: 0.65, ny: 0.81, r: 30 },
+// Primary lush clusters in top-left and bottom-right corners (matching reference art)
+const CLUSTER_SPOTS: Array<{
+  nx: number;
+  ny: number;
+  r: number;
+  flower?: 'pink' | 'white' | 'blush' | 'bud';
+}> = [
+  // Top-left hero lotus cluster
+  { nx: 0.12, ny: 0.18, r: 44, flower: 'pink' },
+  { nx: 0.18, ny: 0.14, r: 34 },
+  { nx: 0.08, ny: 0.25, r: 36, flower: 'bud' },
+  { nx: 0.05, ny: 0.16, r: 28 },
+  // Bottom-right hero lotus cluster
+  { nx: 0.88, ny: 0.82, r: 46, flower: 'pink' },
+  { nx: 0.92, ny: 0.72, r: 34 },
+  { nx: 0.81, ny: 0.87, r: 36, flower: 'bud' },
+  { nx: 0.86, ny: 0.74, r: 28 },
+  // Additional gentle edge pads (unlockable / default)
+  { nx: 0.15, ny: 0.28, r: 26 },
+  { nx: 0.79, ny: 0.79, r: 24 },
+  { nx: 0.23, ny: 0.11, r: 28, flower: 'blush' },
+  { nx: 0.94, ny: 0.88, r: 30, flower: 'white' },
+  // Extra purchasable spots
+  { nx: 0.28, ny: 0.09, r: 34, flower: 'pink' },
+  { nx: 0.72, ny: 0.91, r: 34, flower: 'blush' },
+  { nx: 0.07, ny: 0.62, r: 32, flower: 'white' },
+  { nx: 0.93, ny: 0.42, r: 32, flower: 'pink' },
+  { nx: 0.36, ny: 0.11, r: 28 },
+  { nx: 0.64, ny: 0.89, r: 29 },
+  { nx: 0.19, ny: 0.9, r: 32, flower: 'pink' },
+  { nx: 0.81, ny: 0.14, r: 30, flower: 'bud' },
 ];
 
 /**
- * Layer 5 (flora) — Swaying lily pads with water droplets, veins, shadows,
- * and layered lotus blooms/buds that react to passing water ripples.
+ * Layer 5 (flora) — Upgraded reference-matched lotus clusters with
+ * richly veined olive-emerald lily pads, glistening 3D water droplets,
+ * and layered pointed pink lotus blooms.
  */
 export class LotusLayer {
   private shadowLayer: Container;
@@ -94,7 +100,6 @@ export class LotusLayer {
   setCount(count: number): void {
     this.targetCount = Math.max(4, Math.min(CLUSTER_SPOTS.length, count));
 
-    // Remove extras
     while (this.pads.length > this.targetCount) {
       const removed = this.pads.pop()!;
       this.shadowLayer.removeChild(removed.shadow);
@@ -105,13 +110,12 @@ export class LotusLayer {
       removed.flowerGfx?.destroy();
     }
 
-    // Add missing pads
     while (this.pads.length < this.targetCount) {
       const idx = this.pads.length;
       const spot = CLUSTER_SPOTS[idx];
-      const rng = createRng(5500 + idx * 137);
-      const scaleFactor = Math.min(1.12, Math.max(0.76, Math.min(this.width, this.height) / 760));
-      const radius = spot.r * (0.94 + rng() * 0.16) * scaleFactor;
+      const rng = createRng(8820 + idx * 149);
+      const scaleFactor = Math.min(1.18, Math.max(0.78, Math.min(this.width, this.height) / 720));
+      const radius = spot.r * (0.94 + rng() * 0.14) * scaleFactor;
       const notchAngle = rng() * Math.PI * 2;
       const hasFlower = Boolean(spot.flower);
       const flowerType = spot.flower ?? 'pink';
@@ -124,14 +128,14 @@ export class LotusLayer {
       let flowerGfx: Graphics | null = null;
       if (hasFlower) {
         flowerGfx = new Graphics();
-        this.drawLotusFlower(flowerGfx, radius * 0.62, flowerType, rng);
+        this.drawLotusFlower(flowerGfx, radius * 0.72, flowerType, rng);
       }
 
       const bx = spot.nx * this.width;
       const by = spot.ny * this.height;
       shadow.position.set(bx + 10, by + 13);
       padGfx.position.set(bx, by);
-      flowerGfx?.position.set(bx + (rng() - 0.5) * radius * 0.28, by + (rng() - 0.5) * radius * 0.28);
+      flowerGfx?.position.set(bx, by);
 
       this.shadowLayer.addChild(shadow);
       this.floatingLayer.addChild(padGfx);
@@ -148,15 +152,12 @@ export class LotusLayer {
         vx: 0,
         vy: 0,
         radius,
-        rotation: 0,
         notchAngle,
         swayPhase: rng() * Math.PI * 2,
-        swaySpeed: 0.45 + rng() * 0.35,
-        tintVariant: idx % 3,
+        swaySpeed: 0.42 + rng() * 0.3,
         hasFlower,
-        flowerType,
         flowerAngle: rng() * Math.PI * 2,
-        flowerScale: 0.9 + rng() * 0.22,
+        flowerScale: 0.96 + rng() * 0.16,
         shadow,
         container: padGfx,
         flowerGfx,
@@ -184,11 +185,11 @@ export class LotusLayer {
   }
 
   private drawPadShadow(g: Graphics, r: number, notchAngle: number): void {
-    const gap = 0.22;
+    const gap = 0.2;
     g.moveTo(0, 0);
-    g.arc(0, 0, r * 1.03, notchAngle + gap, notchAngle + Math.PI * 2 - gap);
+    g.arc(0, 0, r * 1.05, notchAngle + gap, notchAngle + Math.PI * 2 - gap);
     g.closePath();
-    g.fill({ color: 0x031418, alpha: 0.28 });
+    g.fill({ color: 0x02141a, alpha: 0.36 });
   }
 
   private drawLilyPad(
@@ -199,121 +200,143 @@ export class LotusLayer {
     variant: number,
   ): void {
     const palettes = [
-      { outer: 0x2c6642, inner: 0x4b9459, rim: 0x6fb36f },
-      { outer: 0x275d45, inner: 0x43885c, rim: 0x69ab75 },
-      { outer: 0x35693d, inner: 0x569650, rim: 0x7cb56b },
+      { outer: 0x385e33, mid: 0x558344, inner: 0x749f55, rim: 0x9ac06c },
+      { outer: 0x2e5938, mid: 0x487c4a, inner: 0x679c5b, rim: 0x8db86c },
+      { outer: 0x406435, mid: 0x5e8944, inner: 0x7ea556, rim: 0xa4c472 },
     ];
     const pal = palettes[variant];
-    const gap = 0.22;
-
-    // Slight organic wavy pad contour
-    const steps = 36;
+    const gap = 0.2;
+    const steps = 40;
     const startA = notchAngle + gap;
     const endA = notchAngle + Math.PI * 2 - gap;
+
     g.moveTo(0, 0);
     for (let i = 0; i <= steps; i++) {
       const a = lerp(startA, endA, i / steps);
-      const wave = 1 + Math.sin(a * 5 + variant * 1.8) * 0.035;
+      const wave = 1 + Math.sin(a * 6 + variant * 1.9) * 0.032;
       g.lineTo(Math.cos(a) * r * wave, Math.sin(a) * r * wave);
     }
     g.closePath();
-    g.fill({ color: pal.outer, alpha: 0.96 });
-    g.stroke({ color: pal.rim, alpha: 0.35, width: 1.5 });
+    g.fill({ color: pal.outer, alpha: 0.98 });
+    g.stroke({ color: pal.rim, alpha: 0.45, width: 1.6 });
 
-    // Brighter sunlit inner disc
     g.moveTo(0, 0);
-    g.arc(0, 0, r * 0.82, startA + 0.03, endA - 0.03);
+    g.arc(0, 0, r * 0.88, startA + 0.02, endA - 0.02);
     g.closePath();
-    g.fill({ color: pal.inner, alpha: 0.6 });
+    g.fill({ color: pal.mid, alpha: 0.85 });
 
-    // Subtle radial veins
-    const veinCount = 13;
+    g.moveTo(0, 0);
+    g.arc(0, 0, r * 0.56, startA + 0.04, endA - 0.04);
+    g.closePath();
+    g.fill({ color: pal.inner, alpha: 0.52 });
+
+    // Crisp forked radial leaf veins
+    const veinCount = 15;
     for (let i = 1; i < veinCount; i++) {
       const a = lerp(startA, endA, i / veinCount);
+      const midR = r * 0.56;
+      const mx = Math.cos(a) * midR;
+      const my = Math.sin(a) * midR;
       g.moveTo(0, 0)
-        .lineTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88)
-        .stroke({ color: pal.rim, alpha: 0.24, width: 1.05 });
+        .lineTo(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92)
+        .stroke({ color: pal.rim, alpha: 0.34, width: 1.05 });
+      g.moveTo(mx, my)
+        .lineTo(Math.cos(a + 0.14) * r * 0.88, Math.sin(a + 0.14) * r * 0.88)
+        .stroke({ color: pal.rim, alpha: 0.2, width: 0.7 });
+      g.moveTo(mx, my)
+        .lineTo(Math.cos(a - 0.14) * r * 0.88, Math.sin(a - 0.14) * r * 0.88)
+        .stroke({ color: pal.rim, alpha: 0.2, width: 0.7 });
     }
 
-    // Center stem dimple
-    g.circle(0, 0, r * 0.09).fill({ color: pal.rim, alpha: 0.48 });
+    // Stem dimple
+    g.circle(0, 0, r * 0.09).fill({ color: pal.rim, alpha: 0.58 });
 
-    // Glistening water droplets resting on the hydrophobic pad
-    const dropCount = 1 + Math.floor(rng() * 3);
+    // Realistic 3D glistening water droplets on hydrophobic pad
+    const dropCount = 2 + Math.floor(rng() * 3);
     for (let d = 0; d < dropCount; d++) {
-      const da = lerp(startA + 0.35, endA - 0.35, rng());
-      const dd = r * (0.28 + rng() * 0.46);
-      const dr = 1.8 + rng() * 2.4;
+      const da = lerp(startA + 0.32, endA - 0.32, rng());
+      const dd = r * (0.28 + rng() * 0.48);
+      const dr = 2.0 + rng() * 3.0;
       const dx = Math.cos(da) * dd;
       const dy = Math.sin(da) * dd;
-      g.circle(dx + 0.8, dy + 1, dr).fill({ color: 0x0f2d1e, alpha: 0.28 });
-      g.circle(dx, dy, dr).fill({ color: 0xd8f5f0, alpha: 0.62 });
-      g.circle(dx - dr * 0.3, dy - dr * 0.3, dr * 0.38).fill({ color: 0xffffff, alpha: 0.9 });
+      g.ellipse(dx + 1.0, dy + 1.4, dr * 1.12, dr * 0.95).fill({
+        color: 0x0b2416,
+        alpha: 0.42,
+      });
+      g.circle(dx, dy, dr).fill({ color: 0xc2ece4, alpha: 0.58 });
+      g.circle(dx + dr * 0.18, dy + dr * 0.22, dr * 0.58).fill({
+        color: 0xe6faf5,
+        alpha: 0.52,
+      });
+      g.circle(dx - dr * 0.32, dy - dr * 0.34, dr * 0.34).fill({
+        color: 0xffffff,
+        alpha: 0.96,
+      });
     }
   }
 
   private drawLotusFlower(
     g: Graphics,
     r: number,
-    type: LotusPadItem['flowerType'],
+    type: 'pink' | 'white' | 'blush' | 'bud',
     rng: () => number,
   ): void {
     const palettes = {
-      pink: { outer: 0xd96b8d, mid: 0xef9ab5, inner: 0xfbd3e0 },
-      blush: { outer: 0xe695a8, mid: 0xf7c3cf, inner: 0xfff0f4 },
-      white: { outer: 0xdce6df, mid: 0xf0f4f1, inner: 0xffffff },
-      bud: { outer: 0xd15e83, mid: 0xe88ca9, inner: 0xf8cbd8 },
+      pink: { outer: 0xc8557c, mid: 0xe886a5, inner: 0xfac8d8 },
+      blush: { outer: 0xd97d96, mid: 0xf4b2c4, inner: 0xffeef3 },
+      white: { outer: 0xd4e2db, mid: 0xedf4f0, inner: 0xffffff },
+      bud: { outer: 0xc44f76, mid: 0xe47fa0, inner: 0xf8c3d4 },
     };
     const pal = palettes[type];
 
-    // Subtle soft bloom shadow
-    g.circle(3, 4, type === 'bud' ? r * 0.56 : r * 0.95).fill({
-      color: 0x0a251c,
-      alpha: 0.24,
+    // Contact shadow beneath flower
+    g.circle(3.5, 5, type === 'bud' ? r * 0.52 : r * 0.92).fill({
+      color: 0x082018,
+      alpha: 0.32,
     });
 
     if (type === 'bud') {
-      // Closed elegant lotus bud
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
-        this.drawPetal(g, a, r * 0.56, r * 0.28, i % 2 === 0 ? pal.outer : pal.mid, 0.95);
+        this.drawPointedPetal(g, a, r * 0.62, r * 0.26, i % 2 === 0 ? pal.outer : pal.mid, 0.96);
       }
-      g.circle(0, 0, r * 0.2).fill({ color: pal.inner, alpha: 0.9 });
+      for (let i = 0; i < 4; i++) {
+        const a = 0.4 + (i / 4) * Math.PI * 2;
+        this.drawPointedPetal(g, a, r * 0.44, r * 0.18, pal.inner, 0.98);
+      }
       return;
     }
 
-    // Outer petal whorl (8 petals)
-    const rotOffset = rng() * Math.PI;
+    const rot = rng() * Math.PI;
+    // Outer whorl (10 pointed lotus petals)
+    for (let i = 0; i < 10; i++) {
+      const a = rot + (i / 10) * Math.PI * 2;
+      this.drawPointedPetal(g, a, r * 1.12, r * 0.29, pal.outer, 0.96);
+    }
+    // Mid whorl (10 petals staggered)
+    for (let i = 0; i < 10; i++) {
+      const a = rot + Math.PI / 10 + (i / 10) * Math.PI * 2;
+      this.drawPointedPetal(g, a, r * 0.86, r * 0.25, pal.mid, 0.97);
+    }
+    // Inner whorl (8 bright petals)
     for (let i = 0; i < 8; i++) {
-      const a = rotOffset + (i / 8) * Math.PI * 2;
-      this.drawPetal(g, a, r * 1.05, r * 0.34, pal.outer, 0.95);
+      const a = rot + 0.18 + (i / 8) * Math.PI * 2;
+      this.drawPointedPetal(g, a, r * 0.56, r * 0.18, pal.inner, 0.99);
     }
 
-    // Middle petal whorl (8 petals, rotated)
-    for (let i = 0; i < 8; i++) {
-      const a = rotOffset + Math.PI / 8 + (i / 8) * Math.PI * 2;
-      this.drawPetal(g, a, r * 0.8, r * 0.28, pal.mid, 0.96);
-    }
-
-    // Inner bright petal whorl (6 petals)
-    for (let i = 0; i < 6; i++) {
-      const a = rotOffset + 0.2 + (i / 6) * Math.PI * 2;
-      this.drawPetal(g, a, r * 0.52, r * 0.2, pal.inner, 0.98);
-    }
-
-    // Golden stamen core
-    g.circle(0, 0, r * 0.22).fill({ color: 0xf4c44e, alpha: 0.95 });
-    for (let s = 0; s < 10; s++) {
-      const a = (s / 10) * Math.PI * 2;
-      g.circle(Math.cos(a) * r * 0.24, Math.sin(a) * r * 0.24, r * 0.045).fill({
-        color: 0xffe484,
-        alpha: 0.9,
+    // Glowing golden stamen crown
+    g.circle(0, 0, r * 0.24).fill({ color: 0xf4c445, alpha: 0.96 });
+    for (let s = 0; s < 14; s++) {
+      const a = (s / 14) * Math.PI * 2;
+      g.circle(Math.cos(a) * r * 0.26, Math.sin(a) * r * 0.26, r * 0.048).fill({
+        color: 0xffe885,
+        alpha: 0.96,
       });
     }
-    g.circle(0, 0, r * 0.1).fill({ color: 0xd99b26, alpha: 0.85 });
+    g.circle(0, 0, r * 0.12).fill({ color: 0xd18f1b, alpha: 0.9 });
   }
 
-  private drawPetal(
+  private drawPointedPetal(
     g: Graphics,
     angle: number,
     length: number,
@@ -328,17 +351,17 @@ export class LotusLayer {
 
     const tipX = cos * length;
     const tipY = sin * length;
-    const c1x = cos * length * 0.45 + nx * width;
-    const c1y = sin * length * 0.45 + ny * width;
-    const c2x = cos * length * 0.45 - nx * width;
-    const c2y = sin * length * 0.45 - ny * width;
+    const c1x = cos * length * 0.42 + nx * width;
+    const c1y = sin * length * 0.42 + ny * width;
+    const c2x = cos * length * 0.42 - nx * width;
+    const c2y = sin * length * 0.42 - ny * width;
 
     g.moveTo(0, 0)
       .quadraticCurveTo(c1x, c1y, tipX, tipY)
       .quadraticCurveTo(c2x, c2y, 0, 0)
       .closePath()
       .fill({ color, alpha });
-    g.stroke({ color: 0xffffff, alpha: 0.22, width: 0.8 });
+    g.stroke({ color: 0xffffff, alpha: 0.26, width: 0.75 });
   }
 
   update(
@@ -349,7 +372,6 @@ export class LotusLayer {
 
     for (const pad of this.pads) {
       const rf = getRippleForce(pad.x, pad.y);
-      // Gentle spring back to natural cluster position
       pad.vx += (pad.baseX - pad.x) * 3.2 * dt + rf.dx * 18 * dt;
       pad.vy += (pad.baseY - pad.y) * 3.2 * dt + rf.dy * 18 * dt;
       pad.vx *= Math.pow(0.18, dt);
@@ -358,9 +380,9 @@ export class LotusLayer {
       pad.x += pad.vx * dt;
       pad.y += pad.vy * dt;
 
-      const swayX = Math.sin(this.elapsed * pad.swaySpeed + pad.swayPhase) * 2.6;
-      const swayY = Math.cos(this.elapsed * pad.swaySpeed * 0.8 + pad.swayPhase) * 2.2;
-      const rot = Math.sin(this.elapsed * 0.25 + pad.swayPhase) * 0.045;
+      const swayX = Math.sin(this.elapsed * pad.swaySpeed + pad.swayPhase) * 2.4;
+      const swayY = Math.cos(this.elapsed * pad.swaySpeed * 0.8 + pad.swayPhase) * 2.0;
+      const rot = Math.sin(this.elapsed * 0.24 + pad.swayPhase) * 0.04;
 
       const drawX = pad.x + swayX;
       const drawY = pad.y + swayY;
@@ -371,12 +393,9 @@ export class LotusLayer {
       pad.shadow.rotation = rot;
 
       if (pad.flowerGfx) {
-        pad.flowerGfx.position.set(
-          drawX + Math.cos(pad.flowerAngle) * pad.radius * 0.12,
-          drawY + Math.sin(pad.flowerAngle) * pad.radius * 0.12,
-        );
-        pad.flowerGfx.rotation = rot * 1.2 + pad.flowerAngle * 0.1;
-        const breathe = 1 + Math.sin(this.elapsed * 0.7 + pad.swayPhase) * 0.025;
+        pad.flowerGfx.position.set(drawX, drawY);
+        pad.flowerGfx.rotation = rot * 1.15;
+        const breathe = 1 + Math.sin(this.elapsed * 0.65 + pad.swayPhase) * 0.025;
         pad.flowerGfx.scale.set(pad.flowerScale * breathe);
       }
     }

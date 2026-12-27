@@ -8,24 +8,27 @@ interface SpineNode {
 }
 
 interface PatternSpot {
-  segIndex: number; // 0 (head) .. NUM_SEGMENTS - 1 (tail)
-  lateral: number; // -0.4..0.4 fraction of half-width
+  segIndex: number;
+  lateral: number;
   rxScale: number;
   ryScale: number;
   colorKind: 'secondary' | 'accent';
 }
 
-const NUM_SEGMENTS = 12;
+const NUM_SEGMENTS = 14;
 
-// Normalized anatomical top-down koi width profile (0 = snout, 1 = tail base)
+// Sleeker, more graceful top-down butterfly-koi silhouette
 const WIDTH_PROFILE = [
-  0.34, 0.72, 0.95, 1.0, 0.92, 0.78, 0.62, 0.46, 0.34, 0.24, 0.16, 0.12,
+  0.32, 0.72, 0.96, 1.0, 0.94, 0.84, 0.71, 0.56, 0.43, 0.32, 0.23, 0.16, 0.12, 0.09,
 ];
 
 /**
- * Procedural top-down Koi Fish entity with 12-segment kinematic spine,
- * undulating translucent fins, pattern markings aligned along the body,
- * barbels, eyes, and depth-offset shadow on the riverbed layer.
+ * Upgraded procedural KoiEntity matching reference art:
+ * - 14-segment graceful kinematic spine
+ * - Long sweeping translucent butterfly/veil pectoral, pelvic & caudal fins
+ *   with delicate radiating fin rays
+ * - Rich 3D cylindrical flank shading & sunlit dorsal highlight ridge
+ * - Periodic wake emission hook for trailing silvery swimming arcs
  */
 export class KoiEntity {
   readonly id: string;
@@ -45,7 +48,7 @@ export class KoiEntity {
   speed: number;
   baseSpeed: number;
   targetAngle: number;
-  depth: number; // 0.45 (near surface) .. 1.05 (deeper)
+  depth: number;
   targetDepth: number;
   swimPhase: number;
   turnVelocity = 0;
@@ -54,10 +57,11 @@ export class KoiEntity {
   interestPoint: { x: number; y: number; ttl: number; strength: number } | null = null;
   selected = false;
   passiveDewTimer = 6 + Math.random() * 6;
-  spawnFlash = 0; // brief shimmer after birth/breeding
+  wakeTimer = 0.25 + Math.random() * 0.45;
+  spawnFlash = 0;
 
   private spine: SpineNode[] = [];
-  private bodyLength = 76;
+  private bodyLength = 82;
   private maxHalfWidth = 14.5;
 
   constructor(record: KoiRecord, x: number, y: number, angle: number) {
@@ -68,9 +72,9 @@ export class KoiEntity {
     this.y = y;
     this.angle = angle;
     this.targetAngle = angle;
-    this.baseSpeed = 34 + Math.random() * 18;
+    this.baseSpeed = 30 + Math.random() * 17;
     this.speed = this.baseSpeed;
-    this.depth = 0.55 + Math.random() * 0.42;
+    this.depth = 0.55 + Math.random() * 0.4;
     this.targetDepth = this.depth;
     this.swimPhase = Math.random() * Math.PI * 2;
 
@@ -99,12 +103,11 @@ export class KoiEntity {
 
     switch (genome.patternType) {
       case 'tancho': {
-        // Iconic single crisp red crown dot on the forehead
         spots.push({
-          segIndex: 1.5,
+          segIndex: 1.55,
           lateral: 0,
-          rxScale: 0.72,
-          ryScale: 0.68,
+          rxScale: 0.78,
+          ryScale: 0.72,
           colorKind: 'secondary',
         });
         break;
@@ -112,12 +115,12 @@ export class KoiEntity {
       case 'kohaku': {
         const count = 3 + Math.floor(rng() * 3);
         for (let i = 0; i < count; i++) {
-          const segIndex = 1.2 + (i / Math.max(1, count - 1)) * 7.8 + (rng() - 0.5) * 0.8;
+          const segIndex = 1.2 + (i / Math.max(1, count - 1)) * 9.0 + (rng() - 0.5) * 0.8;
           spots.push({
-            segIndex: clamp(segIndex, 0.8, 9.8),
-            lateral: (rng() - 0.5) * 0.36,
-            rxScale: 0.95 + rng() * 0.45,
-            ryScale: 0.72 + rng() * 0.2,
+            segIndex: clamp(segIndex, 0.8, 11.2),
+            lateral: (rng() - 0.5) * 0.34,
+            rxScale: 1.05 + rng() * 0.48,
+            ryScale: 0.78 + rng() * 0.16,
             colorKind: 'secondary',
           });
         }
@@ -127,20 +130,20 @@ export class KoiEntity {
         const redCount = 3 + Math.floor(rng() * 2);
         for (let i = 0; i < redCount; i++) {
           spots.push({
-            segIndex: clamp(1.3 + i * 2.5 + (rng() - 0.5) * 0.7, 0.9, 9.5),
+            segIndex: clamp(1.4 + i * 2.8 + (rng() - 0.5) * 0.7, 0.9, 11.0),
             lateral: (rng() - 0.5) * 0.3,
-            rxScale: 0.9 + rng() * 0.4,
-            ryScale: 0.7 + rng() * 0.2,
+            rxScale: 1.02 + rng() * 0.4,
+            ryScale: 0.74 + rng() * 0.18,
             colorKind: 'secondary',
           });
         }
         const sumiCount = 3 + Math.floor(rng() * 3);
         for (let i = 0; i < sumiCount; i++) {
           spots.push({
-            segIndex: 1.8 + rng() * 7.8,
-            lateral: (rng() - 0.5) * 0.5,
-            rxScale: 0.42 + rng() * 0.28,
-            ryScale: 0.36 + rng() * 0.22,
+            segIndex: 1.9 + rng() * 9.2,
+            lateral: (rng() - 0.5) * 0.48,
+            rxScale: 0.45 + rng() * 0.28,
+            ryScale: 0.38 + rng() * 0.22,
             colorKind: 'accent',
           });
         }
@@ -150,20 +153,20 @@ export class KoiEntity {
         const redCount = 2 + Math.floor(rng() * 3);
         for (let i = 0; i < redCount; i++) {
           spots.push({
-            segIndex: clamp(1.4 + i * 2.6 + (rng() - 0.5) * 0.8, 1.0, 9.4),
-            lateral: (rng() - 0.5) * 0.35,
-            rxScale: 0.95 + rng() * 0.45,
-            ryScale: 0.72 + rng() * 0.18,
+            segIndex: clamp(1.5 + i * 3.0 + (rng() - 0.5) * 0.8, 1.0, 10.8),
+            lateral: (rng() - 0.5) * 0.32,
+            rxScale: 1.08 + rng() * 0.45,
+            ryScale: 0.78 + rng() * 0.16,
             colorKind: 'secondary',
           });
         }
         const whiteCount = 2 + Math.floor(rng() * 2);
         for (let i = 0; i < whiteCount; i++) {
           spots.push({
-            segIndex: 2.0 + rng() * 6.8,
-            lateral: (rng() - 0.5) * 0.38,
-            rxScale: 0.58 + rng() * 0.32,
-            ryScale: 0.48 + rng() * 0.24,
+            segIndex: 2.2 + rng() * 8.0,
+            lateral: (rng() - 0.5) * 0.36,
+            rxScale: 0.62 + rng() * 0.32,
+            ryScale: 0.52 + rng() * 0.22,
             colorKind: 'accent',
           });
         }
@@ -173,65 +176,33 @@ export class KoiEntity {
         const bandCount = 4 + Math.floor(rng() * 2);
         for (let i = 0; i < bandCount; i++) {
           spots.push({
-            segIndex: clamp(1.2 + i * 2.0 + (rng() - 0.5) * 0.5, 0.9, 9.8),
-            lateral: (rng() - 0.5) * 0.38,
-            rxScale: 0.78 + rng() * 0.38,
-            ryScale: 0.7 + rng() * 0.2,
+            segIndex: clamp(1.4 + i * 2.2 + (rng() - 0.5) * 0.5, 0.9, 11.4),
+            lateral: (rng() - 0.5) * 0.36,
+            rxScale: 0.88 + rng() * 0.38,
+            ryScale: 0.74 + rng() * 0.18,
             colorKind: 'secondary',
           });
         }
         break;
       }
       case 'ogon': {
-        // Subtle metallic dorsal scale sheen patches
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 5; i++) {
           spots.push({
-            segIndex: 1.8 + i * 2.0,
+            segIndex: 1.8 + i * 2.2,
             lateral: 0,
-            rxScale: 0.72,
-            ryScale: 0.48,
+            rxScale: 0.85,
+            ryScale: 0.5,
             colorKind: 'secondary',
           });
         }
         break;
       }
       case 'asagi': {
-        // Subtle dorsal lattice + warm coral flanks near head & tail
-        spots.push({
-          segIndex: 2.4,
-          lateral: 0.34,
-          rxScale: 0.85,
-          ryScale: 0.42,
-          colorKind: 'secondary',
-        });
-        spots.push({
-          segIndex: 2.4,
-          lateral: -0.34,
-          rxScale: 0.85,
-          ryScale: 0.42,
-          colorKind: 'secondary',
-        });
-        spots.push({
-          segIndex: 5.5,
-          lateral: 0.3,
-          rxScale: 0.9,
-          ryScale: 0.38,
-          colorKind: 'secondary',
-        });
-        spots.push({
-          segIndex: 5.5,
-          lateral: -0.3,
-          rxScale: 0.9,
-          ryScale: 0.38,
-          colorKind: 'secondary',
-        });
-        spots.push({
-          segIndex: 3.4,
-          lateral: 0,
-          rxScale: 1.35,
-          ryScale: 0.46,
-          colorKind: 'accent',
-        });
+        spots.push({ segIndex: 2.6, lateral: 0.34, rxScale: 0.95, ryScale: 0.42, colorKind: 'secondary' });
+        spots.push({ segIndex: 2.6, lateral: -0.34, rxScale: 0.95, ryScale: 0.42, colorKind: 'secondary' });
+        spots.push({ segIndex: 6.4, lateral: 0.3, rxScale: 1.0, ryScale: 0.38, colorKind: 'secondary' });
+        spots.push({ segIndex: 6.4, lateral: -0.3, rxScale: 1.0, ryScale: 0.38, colorKind: 'secondary' });
+        spots.push({ segIndex: 4.0, lateral: 0, rxScale: 1.55, ryScale: 0.48, colorKind: 'accent' });
         break;
       }
     }
@@ -245,8 +216,8 @@ export class KoiEntity {
   }
 
   private updateDimensions(): void {
-    const scale = 0.56 + this.record.growth * 0.58;
-    this.bodyLength = 74 * scale;
+    const scale = 0.58 + this.record.growth * 0.56;
+    this.bodyLength = 82 * scale;
     this.maxHalfWidth = 14.5 * scale;
   }
 
@@ -260,7 +231,7 @@ export class KoiEntity {
 
   containsPoint(px: number, py: number): boolean {
     const hitR = this.maxHalfWidth * 2.25;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       const node = this.spine[i];
       if (!node) continue;
       const dx = px - node.x;
@@ -275,14 +246,12 @@ export class KoiEntity {
       this.spawnFlash = Math.max(0, this.spawnFlash - dt);
     }
 
-    // Smooth steering toward targetAngle
     const diff = angleDiff(this.angle, this.targetAngle);
-    const turnRate = 2.4 + (this.interestPoint ? 1.4 : 0);
+    const turnRate = 2.35 + (this.interestPoint ? 1.35 : 0);
     const step = clamp(diff, -turnRate * dt, turnRate * dt);
     this.turnVelocity = lerp(this.turnVelocity, step / Math.max(0.001, dt), dt * 6);
     this.angle += step;
 
-    // Gentle speed burst when excited (interest / ripple)
     const desiredSpeed = this.interestPoint
       ? this.baseSpeed * (1.28 + this.interestPoint.strength * 0.25)
       : this.baseSpeed * (0.85 + Math.sin(this.swimPhase * 0.25) * 0.12);
@@ -291,14 +260,11 @@ export class KoiEntity {
     this.x += Math.cos(this.angle) * this.speed * dt;
     this.y += Math.sin(this.angle) * this.speed * dt;
 
-    // Gentle depth bobbing
     this.depth = lerp(this.depth, this.targetDepth, dt * 0.8);
 
-    // Advance swimming wave proportional to speed
-    const waveSpeed = 2.8 + (this.speed / 28) * 2.2;
+    const waveSpeed = 2.7 + (this.speed / 28) * 2.1;
     this.swimPhase += waveSpeed * dt;
 
-    // Update spine with kinematic follow + organic undulation
     const segLen = this.bodyLength / (NUM_SEGMENTS - 1);
     this.spine[0].x = this.x;
     this.spine[0].y = this.y;
@@ -310,10 +276,9 @@ export class KoiEntity {
       const dy = curr.y - prev.y;
       let segAngle = Math.atan2(dy, dx);
 
-      // Add subtle lateral tail undulation
       const t = i / (NUM_SEGMENTS - 1);
-      const swayAmp = (0.015 + Math.pow(t, 1.65) * 0.095) * (this.speed / 36);
-      segAngle += Math.sin(this.swimPhase - i * 0.58) * swayAmp;
+      const swayAmp = (0.014 + Math.pow(t, 1.55) * 0.088) * (this.speed / 34);
+      segAngle += Math.sin(this.swimPhase - i * 0.5) * swayAmp;
 
       curr.x = prev.x + Math.cos(segAngle) * segLen;
       curr.y = prev.y + Math.sin(segAngle) * segLen;
@@ -330,7 +295,7 @@ export class KoiEntity {
   private getSegmentNormal(index: number): { nx: number; ny: number; tx: number; ty: number } {
     const prev = this.spine[Math.max(0, index - 1)];
     const next = this.spine[Math.min(NUM_SEGMENTS - 1, index + 1)];
-    const dx = prev.x - next.x; // forward tangent (towards head)
+    const dx = prev.x - next.x;
     const dy = prev.y - next.y;
     const len = Math.hypot(dx, dy) || 1;
     const tx = dx / len;
@@ -374,7 +339,6 @@ export class KoiEntity {
     hi.clear();
     shadow.clear();
 
-    // Build left & right body outline points
     const leftPts: Array<{ x: number; y: number }> = [];
     const rightPts: Array<{ x: number; y: number }> = [];
 
@@ -388,13 +352,13 @@ export class KoiEntity {
 
     const head = this.spine[0];
     const headN = this.getSegmentNormal(0);
-    const snoutX = head.x + headN.tx * this.maxHalfWidth * 0.56;
-    const snoutY = head.y + headN.ty * this.maxHalfWidth * 0.56;
+    const snoutX = head.x + headN.tx * this.maxHalfWidth * 0.58;
+    const snoutY = head.y + headN.ty * this.maxHalfWidth * 0.58;
 
-    // 1. Depth-offset shadow silhouette on Layer 2
-    const shadowOffX = this.depth * 17;
-    const shadowOffY = this.depth * 22;
-    const shadowAlpha = clamp(0.32 - (this.depth - 0.5) * 0.16, 0.14, 0.34);
+    // 1. Soft submerged shadow cast onto deep teal floor
+    const shadowOffX = this.depth * 18;
+    const shadowOffY = this.depth * 24;
+    const shadowAlpha = clamp(0.38 - (this.depth - 0.5) * 0.16, 0.18, 0.38);
 
     shadow.moveTo(snoutX + shadowOffX, snoutY + shadowOffY);
     for (let i = 0; i < NUM_SEGMENTS; i++) {
@@ -404,80 +368,80 @@ export class KoiEntity {
       shadow.lineTo(rightPts[i].x + shadowOffX, rightPts[i].y + shadowOffY);
     }
     shadow.closePath();
-    shadow.fill({ color: 0x031318, alpha: shadowAlpha });
+    shadow.fill({ color: 0x021218, alpha: shadowAlpha });
 
-    // Soft outer shadow halo for natural water blur look
-    const mid = this.spine[4];
+    const mid = this.spine[5];
     shadow
       .ellipse(
         mid.x + shadowOffX,
         mid.y + shadowOffY,
-        this.bodyLength * 0.44,
-        this.maxHalfWidth * 1.15,
+        this.bodyLength * 0.45,
+        this.maxHalfWidth * 1.18,
       )
-      .fill({ color: 0x031318, alpha: shadowAlpha * 0.28 });
+      .fill({ color: 0x021218, alpha: shadowAlpha * 0.28 });
 
-    // 2. Flowing translucent fins (pectoral, pelvic, caudal tail)
-    const finBaseColor =
-      this.genome.patternType === 'asagi'
-        ? lerpColor(this.genome.secondaryColor, 0xffffff, 0.25)
-        : lerpColor(this.genome.baseColor, 0xffffff, 0.45);
-    const finAlpha = 0.62;
-    const finScale = this.genome.finLength;
+    // 2. Flowing translucent butterfly-koi veil fins with delicate radiating rays
+    const isGold = this.genome.patternType === 'ogon';
+    const isAsagi = this.genome.patternType === 'asagi';
+    const finBaseColor = isGold
+      ? lerpColor(this.genome.baseColor, 0xfff3c4, 0.52)
+      : isAsagi
+        ? lerpColor(this.genome.secondaryColor, 0xffffff, 0.36)
+        : 0xf4f9fa;
+    const finScale = Math.max(1.08, this.genome.finLength * 1.18);
+    const flutter = Math.sin(this.swimPhase * 0.85 + 0.4) * 0.15;
 
-    // Pectoral fins attached at segment 2.6
-    const pec = this.getSpinePoint(2.6);
-    const flutter = Math.sin(this.swimPhase * 0.9 + 0.5) * 0.14;
-    this.drawPectoralFin(
+    const pec = this.getSpinePoint(3.0);
+    this.drawButterflyFin(
       fins,
       pec.x + pec.nx * pec.halfW * 0.72,
       pec.y + pec.ny * pec.halfW * 0.72,
-      Math.atan2(pec.ny, pec.nx) + 0.48 + flutter,
-      this.maxHalfWidth * 1.48 * finScale,
-      this.maxHalfWidth * 0.72 * finScale,
+      Math.atan2(pec.ny, pec.nx) + 0.52 + flutter,
+      this.maxHalfWidth * 1.85 * finScale,
+      this.maxHalfWidth * 0.96 * finScale,
       finBaseColor,
-      finAlpha,
+      0.56,
     );
-    this.drawPectoralFin(
+    this.drawButterflyFin(
       fins,
       pec.x - pec.nx * pec.halfW * 0.72,
       pec.y - pec.ny * pec.halfW * 0.72,
-      Math.atan2(-pec.ny, -pec.nx) - 0.48 - flutter,
-      this.maxHalfWidth * 1.48 * finScale,
-      this.maxHalfWidth * 0.72 * finScale,
+      Math.atan2(-pec.ny, -pec.nx) - 0.52 - flutter,
+      this.maxHalfWidth * 1.85 * finScale,
+      this.maxHalfWidth * 0.96 * finScale,
       finBaseColor,
-      finAlpha,
+      0.56,
     );
 
-    // Smaller pelvic fins at segment 6.2
-    const pel = this.getSpinePoint(6.2);
-    this.drawPectoralFin(
+    const pel = this.getSpinePoint(7.2);
+    this.drawButterflyFin(
       fins,
       pel.x + pel.nx * pel.halfW * 0.65,
       pel.y + pel.ny * pel.halfW * 0.65,
-      Math.atan2(pel.ny, pel.nx) + 0.62 - flutter * 0.6,
-      this.maxHalfWidth * 0.85 * finScale,
-      this.maxHalfWidth * 0.44 * finScale,
+      Math.atan2(pel.ny, pel.nx) + 0.65 - flutter * 0.5,
+      this.maxHalfWidth * 1.05 * finScale,
+      this.maxHalfWidth * 0.54 * finScale,
       finBaseColor,
-      finAlpha * 0.88,
+      0.48,
     );
-    this.drawPectoralFin(
+    this.drawButterflyFin(
       fins,
       pel.x - pel.nx * pel.halfW * 0.65,
       pel.y - pel.ny * pel.halfW * 0.65,
-      Math.atan2(-pel.ny, -pel.nx) - 0.62 + flutter * 0.6,
-      this.maxHalfWidth * 0.85 * finScale,
-      this.maxHalfWidth * 0.44 * finScale,
+      Math.atan2(-pel.ny, -pel.nx) - 0.65 + flutter * 0.5,
+      this.maxHalfWidth * 1.05 * finScale,
+      this.maxHalfWidth * 0.54 * finScale,
       finBaseColor,
-      finAlpha * 0.88,
+      0.48,
     );
 
-    // Forked caudal (tail) fin sweeping behind segment 11
+    // Sweeping forked veil tail (caudal fin)
     const tailBase = this.spine[NUM_SEGMENTS - 1];
     const tailN = this.getSegmentNormal(NUM_SEGMENTS - 1);
-    const tailLen = this.maxHalfWidth * 1.95 * finScale;
-    const tailSpread = this.maxHalfWidth * 1.08 * finScale;
-    const tailWave = Math.sin(this.swimPhase - NUM_SEGMENTS * 0.56) * this.maxHalfWidth * 0.58;
+    const tailLen = this.maxHalfWidth * 2.55 * finScale;
+    const tailSpread = this.maxHalfWidth * 1.48 * finScale;
+    const tailWave =
+      Math.sin(this.swimPhase - NUM_SEGMENTS * 0.5) * this.maxHalfWidth * 0.66;
 
     const tipX = tailBase.x - tailN.tx * tailLen + tailN.nx * tailWave;
     const tipY = tailBase.y - tailN.ty * tailLen + tailN.ny * tailWave;
@@ -485,49 +449,54 @@ export class KoiEntity {
     const leftTipY = tipY + tailN.ny * tailSpread;
     const rightTipX = tipX - tailN.nx * tailSpread;
     const rightTipY = tipY - tailN.ny * tailSpread;
-    const notchX = tailBase.x - tailN.tx * (tailLen * 0.62) + tailN.nx * tailWave * 0.65;
-    const notchY = tailBase.y - tailN.ty * (tailLen * 0.62) + tailN.ny * tailWave * 0.65;
+    const notchX =
+      tailBase.x - tailN.tx * (tailLen * 0.56) + tailN.nx * tailWave * 0.58;
+    const notchY =
+      tailBase.y - tailN.ty * (tailLen * 0.56) + tailN.ny * tailWave * 0.58;
 
     fins
       .moveTo(tailBase.x + tailN.nx * 2.2, tailBase.y + tailN.ny * 2.2)
       .quadraticCurveTo(
-        tailBase.x - tailN.tx * tailLen * 0.45 + tailN.nx * tailSpread * 0.65,
-        tailBase.y - tailN.ty * tailLen * 0.45 + tailN.ny * tailSpread * 0.65,
+        tailBase.x - tailN.tx * tailLen * 0.45 + tailN.nx * tailSpread * 0.72,
+        tailBase.y - tailN.ty * tailLen * 0.45 + tailN.ny * tailSpread * 0.72,
         leftTipX,
         leftTipY,
       )
       .quadraticCurveTo(
-        notchX + tailN.nx * tailSpread * 0.2,
-        notchY + tailN.ny * tailSpread * 0.2,
+        notchX + tailN.nx * tailSpread * 0.22,
+        notchY + tailN.ny * tailSpread * 0.22,
         notchX,
         notchY,
       )
       .quadraticCurveTo(
-        notchX - tailN.nx * tailSpread * 0.2,
-        notchY - tailN.ny * tailSpread * 0.2,
+        notchX - tailN.nx * tailSpread * 0.22,
+        notchY - tailN.ny * tailSpread * 0.22,
         rightTipX,
         rightTipY,
       )
       .quadraticCurveTo(
-        tailBase.x - tailN.tx * tailLen * 0.45 - tailN.nx * tailSpread * 0.65,
-        tailBase.y - tailN.ty * tailLen * 0.45 - tailN.ny * tailSpread * 0.65,
+        tailBase.x - tailN.tx * tailLen * 0.45 - tailN.nx * tailSpread * 0.72,
+        tailBase.y - tailN.ty * tailLen * 0.45 - tailN.ny * tailSpread * 0.72,
         tailBase.x - tailN.nx * 2.2,
         tailBase.y - tailN.ny * 2.2,
       )
       .closePath()
-      .fill({ color: finBaseColor, alpha: 0.68 });
+      .fill({ color: finBaseColor, alpha: 0.62 });
 
-    // Subtle fin ray lines on tail
-    for (let r = -2; r <= 2; r++) {
-      const rayX = lerp(notchX, r < 0 ? rightTipX : leftTipX, Math.abs(r) * 0.44);
-      const rayY = lerp(notchY, r < 0 ? rightTipY : leftTipY, Math.abs(r) * 0.44);
+    fins.stroke({ color: 0xffffff, alpha: 0.22, width: 0.75 });
+
+    // Delicate radiating fin rays across the veil tail
+    for (let r = -4; r <= 4; r++) {
+      const f = Math.abs(r) / 4;
+      const targetX = lerp(notchX, r < 0 ? rightTipX : leftTipX, f * 0.96);
+      const targetY = lerp(notchY, r < 0 ? rightTipY : leftTipY, f * 0.96);
       fins
         .moveTo(tailBase.x, tailBase.y)
-        .lineTo(rayX, rayY)
-        .stroke({ color: 0xffffff, alpha: 0.16, width: 0.9 });
+        .lineTo(targetX, targetY)
+        .stroke({ color: 0xffffff, alpha: 0.22, width: 0.72 });
     }
 
-    // 3. Main koi body contour
+    // 3. Main rounded koi body with subtle 3D flank shading
     body.moveTo(snoutX, snoutY);
     for (let i = 0; i < NUM_SEGMENTS; i++) {
       body.lineTo(leftPts[i].x, leftPts[i].y);
@@ -536,16 +505,36 @@ export class KoiEntity {
       body.lineTo(rightPts[i].x, rightPts[i].y);
     }
     body.closePath();
-    body.fill({ color: this.genome.baseColor, alpha: 0.98 });
+    body.fill({ color: this.genome.baseColor, alpha: 0.99 });
 
-    // Soft side shading for rounded 3D cylindrical volume
+    // Soft shaded outer rim for rounded cylindrical fish body depth
     body.stroke({
-      color: lerpColor(this.genome.baseColor, 0x0b2a30, 0.35),
-      alpha: 0.35,
-      width: 1.4,
+      color: lerpColor(this.genome.baseColor, 0x0a252c, 0.38),
+      alpha: 0.44,
+      width: 2.0,
     });
 
-    // 4. Organic genetics pattern spots tightly bounded inside spine width
+    // Inner bright body core layer (3D volume)
+    body.moveTo(snoutX - headN.tx * 2, snoutY - headN.ty * 2);
+    for (let i = 0; i < NUM_SEGMENTS - 1; i++) {
+      const p = this.spine[i];
+      const { nx, ny } = this.getSegmentNormal(i);
+      const hw = WIDTH_PROFILE[i] * this.maxHalfWidth * 0.76;
+      body.lineTo(p.x + nx * hw, p.y + ny * hw);
+    }
+    for (let i = NUM_SEGMENTS - 2; i >= 0; i--) {
+      const p = this.spine[i];
+      const { nx, ny } = this.getSegmentNormal(i);
+      const hw = WIDTH_PROFILE[i] * this.maxHalfWidth * 0.76;
+      body.lineTo(p.x - nx * hw, p.y - ny * hw);
+    }
+    body.closePath();
+    body.fill({
+      color: lerpColor(this.genome.baseColor, 0xffffff, 0.14),
+      alpha: 0.55,
+    });
+
+    // 4. Organic genetics pattern spots tightly bounded inside body
     for (const spot of this.spots) {
       const pt = this.getSpinePoint(spot.segIndex);
       const sx = pt.x + pt.nx * pt.halfW * spot.lateral;
@@ -560,7 +549,7 @@ export class KoiEntity {
           : this.genome.accentColor;
 
       body.beginPath();
-      const steps = 10;
+      const steps = 12;
       for (let k = 0; k <= steps; k++) {
         const a = (k / steps) * Math.PI * 2;
         const lx = Math.cos(a) * rx;
@@ -573,97 +562,81 @@ export class KoiEntity {
       body.closePath();
       body.fill({
         color,
-        alpha: this.genome.patternType === 'ogon' ? 0.42 : 0.92,
+        alpha: this.genome.patternType === 'ogon' ? 0.36 : 0.94,
       });
     }
 
-    // 5. Flowing translucent dorsal fin ridge along spine segments 4..9
+    // 5. Undulating translucent dorsal fin ridge along spine
     hi.moveTo(this.spine[4].x, this.spine[4].y);
-    for (let i = 5; i <= 9; i++) {
+    for (let i = 5; i <= 10; i++) {
       const p = this.spine[i];
       const n = this.getSegmentNormal(i);
-      const sway = Math.sin(this.swimPhase - i * 0.7) * 2.6;
+      const sway = Math.sin(this.swimPhase - i * 0.65) * 2.8;
       hi.lineTo(p.x + n.nx * sway, p.y + n.ny * sway);
     }
     hi.stroke({
-      color: lerpColor(finBaseColor, 0xffffff, 0.35),
-      alpha: 0.42,
-      width: Math.max(1.8, this.maxHalfWidth * 0.24),
+      color: lerpColor(finBaseColor, 0xffffff, 0.45),
+      alpha: 0.46,
+      width: Math.max(1.8, this.maxHalfWidth * 0.22),
       cap: 'round',
     });
 
-    // Subtle sunlit dorsal specular sheen (enhanced on metallic Ogon / Asagi)
-    const sheenAlpha = 0.14 + this.genome.metallicSheen * 0.26;
-    const headSh = this.getSpinePoint(2.2);
-    hi.beginPath();
-    hi.ellipse(
-      headSh.x - headSh.nx * 1.2,
-      headSh.y - headSh.ny * 1.2,
-      this.maxHalfWidth * 0.65,
-      this.maxHalfWidth * 0.26,
-    );
-    hi.fill({ color: 0xffffff, alpha: sheenAlpha });
+    // Sunlit glossy dorsal spine specular ridge
+    const sheenAlpha = 0.2 + this.genome.metallicSheen * 0.26;
+    hi.moveTo(this.spine[1].x, this.spine[1].y);
+    for (let i = 2; i <= 7; i++) {
+      hi.lineTo(this.spine[i].x, this.spine[i].y);
+    }
+    hi.stroke({
+      color: 0xffffff,
+      alpha: sheenAlpha,
+      width: Math.max(2.2, this.maxHalfWidth * 0.34),
+      cap: 'round',
+    });
 
-    // Tiny glossy eyes near segment 1
-    const eyePt = this.getSpinePoint(1.05);
+    // Tiny glossy eyes
+    const eyePt = this.getSpinePoint(1.1);
     const eyeOffset = eyePt.halfW * 0.84;
     const eyeR = Math.max(1.4, this.maxHalfWidth * 0.13);
-    hi.circle(eyePt.x + eyePt.nx * eyeOffset, eyePt.y + eyePt.ny * eyeOffset, eyeR).fill({
-      color: 0x0e1418,
-      alpha: 0.92,
-    });
-    hi.circle(eyePt.x - eyePt.nx * eyeOffset, eyePt.y - eyePt.ny * eyeOffset, eyeR).fill({
-      color: 0x0e1418,
-      alpha: 0.92,
-    });
-    hi.circle(
-      eyePt.x + eyePt.nx * eyeOffset + eyePt.tx * eyeR * 0.3,
-      eyePt.y + eyePt.ny * eyeOffset + eyePt.ty * eyeR * 0.3,
-      eyeR * 0.36,
-    ).fill({ color: 0xffffff, alpha: 0.65 });
-    hi.circle(
-      eyePt.x - eyePt.nx * eyeOffset + eyePt.tx * eyeR * 0.3,
-      eyePt.y - eyePt.ny * eyeOffset + eyePt.ty * eyeR * 0.3,
-      eyeR * 0.36,
-    ).fill({ color: 0xffffff, alpha: 0.65 });
+    for (const side of [-1, 1]) {
+      const ex = eyePt.x + eyePt.nx * eyeOffset * side;
+      const ey = eyePt.y + eyePt.ny * eyeOffset * side;
+      hi.circle(ex, ey, eyeR).fill({ color: 0x0b1216, alpha: 0.94 });
+      hi.circle(ex + eyePt.tx * eyeR * 0.3, ey + eyePt.ty * eyeR * 0.3, eyeR * 0.38).fill({
+        color: 0xffffff,
+        alpha: 0.72,
+      });
+    }
 
-    // Delicate koi barbels (whiskers) at snout
-    const whiskerLen = this.maxHalfWidth * 0.42;
-    hi.moveTo(snoutX + headN.nx * 2.2, snoutY + headN.ny * 2.2)
-      .quadraticCurveTo(
-        snoutX + headN.tx * whiskerLen * 0.55 + headN.nx * whiskerLen * 0.85,
-        snoutY + headN.ty * whiskerLen * 0.55 + headN.ny * whiskerLen * 0.85,
-        snoutX + headN.tx * whiskerLen * 0.25 + headN.nx * whiskerLen * 1.15,
-        snoutY + headN.ty * whiskerLen * 0.25 + headN.ny * whiskerLen * 1.15,
-      )
-      .stroke({ color: this.genome.baseColor, alpha: 0.65, width: 1.0 });
-    hi.moveTo(snoutX - headN.nx * 2.2, snoutY - headN.ny * 2.2)
-      .quadraticCurveTo(
-        snoutX + headN.tx * whiskerLen * 0.55 - headN.nx * whiskerLen * 0.85,
-        snoutY + headN.ty * whiskerLen * 0.55 - headN.ny * whiskerLen * 0.85,
-        snoutX + headN.tx * whiskerLen * 0.25 - headN.nx * whiskerLen * 1.15,
-        snoutY + headN.ty * whiskerLen * 0.25 - headN.ny * whiskerLen * 1.15,
-      )
-      .stroke({ color: this.genome.baseColor, alpha: 0.65, width: 1.0 });
+    // Curling koi barbels (whiskers)
+    const wLen = this.maxHalfWidth * 0.46;
+    for (const side of [-1, 1]) {
+      hi.moveTo(snoutX + headN.nx * 2.1 * side, snoutY + headN.ny * 2.1 * side)
+        .quadraticCurveTo(
+          snoutX + headN.tx * wLen * 0.55 + headN.nx * wLen * 0.9 * side,
+          snoutY + headN.ty * wLen * 0.55 + headN.ny * wLen * 0.9 * side,
+          snoutX + headN.tx * wLen * 0.2 + headN.nx * wLen * 1.2 * side,
+          snoutY + headN.ty * wLen * 0.2 + headN.ny * wLen * 1.2 * side,
+        )
+        .stroke({ color: this.genome.baseColor, alpha: 0.72, width: 1.05 });
+    }
 
     // Selection or breeding shimmer ring
     if (this.selected || this.spawnFlash > 0) {
       const pulse = 1 + Math.sin(this.swimPhase * 0.6) * 0.08;
-      const ringAlpha = this.spawnFlash > 0 ? Math.min(0.85, this.spawnFlash * 0.6) : 0.65;
+      const ringAlpha = this.spawnFlash > 0 ? Math.min(0.88, this.spawnFlash * 0.6) : 0.68;
       const ringColor = this.spawnFlash > 0 ? 0xffe49e : 0x9ef7e3;
-      hi.circle(mid.x, mid.y, this.bodyLength * 0.58 * pulse).stroke({
+      hi.circle(mid.x, mid.y, this.bodyLength * 0.56 * pulse).stroke({
         color: ringColor,
         alpha: ringAlpha,
         width: this.spawnFlash > 0 ? 2.4 : 1.7,
       });
     }
 
-    // Subtle underwater depth veil (deeper koi tint slightly cooler/softer)
-    const depthAlpha = clamp(1 - (this.depth - 0.5) * 0.28, 0.82, 1.0);
-    this.container.alpha = depthAlpha;
+    this.container.alpha = clamp(1 - (this.depth - 0.5) * 0.24, 0.86, 1.0);
   }
 
-  private drawPectoralFin(
+  private drawButterflyFin(
     g: Graphics,
     ax: number,
     ay: number,
@@ -680,16 +653,26 @@ export class KoiEntity {
 
     const tipX = ax + cos * length;
     const tipY = ay + sin * length;
-    const c1x = ax + cos * length * 0.45 + nx * width * 0.85;
-    const c1y = ay + sin * length * 0.45 + ny * width * 0.85;
-    const c2x = ax + cos * length * 0.72 - nx * width * 0.68;
-    const c2y = ay + sin * length * 0.72 - ny * width * 0.68;
+    const c1x = ax + cos * length * 0.42 + nx * width * 0.95;
+    const c1y = ay + sin * length * 0.42 + ny * width * 0.95;
+    const c2x = ax + cos * length * 0.72 - nx * width * 0.76;
+    const c2y = ay + sin * length * 0.72 - ny * width * 0.76;
 
     g.moveTo(ax, ay)
       .quadraticCurveTo(c1x, c1y, tipX, tipY)
-      .quadraticCurveTo(c2x, c2y, ax - nx * width * 0.22, ay - ny * width * 0.22)
+      .quadraticCurveTo(c2x, c2y, ax - nx * width * 0.24, ay - ny * width * 0.24)
       .closePath()
       .fill({ color, alpha });
+
+    // Subtle veil fin rays
+    for (let i = 0; i < 4; i++) {
+      const f = i / 3;
+      const rx = lerp(c1x, c2x, f * 0.68 + 0.14);
+      const ry = lerp(c1y, c2y, f * 0.68 + 0.14);
+      g.moveTo(ax, ay)
+        .lineTo((tipX + rx) * 0.5, (tipY + ry) * 0.5)
+        .stroke({ color: 0xffffff, alpha: 0.2, width: 0.65 });
+    }
   }
 
   destroy(): void {

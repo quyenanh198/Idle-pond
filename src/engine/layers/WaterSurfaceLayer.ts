@@ -12,46 +12,97 @@ interface CloudPuff {
   sprite: Sprite;
 }
 
-const MAX_RIPPLES = 90;
+interface SwimWake {
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
+  maxRadius: number;
+  alpha: number;
+  spread: number;
+}
+
+interface FloatingMapleLeaf {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  vRot: number;
+  scale: number;
+  color: number;
+  shadow: Graphics;
+  leaf: Graphics;
+  rippleTimer: number;
+}
+
+interface CurrentRibbon {
+  x: number;
+  y: number;
+  len: number;
+  speed: number;
+  phase: number;
+  alpha: number;
+}
+
+const MAX_RIPPLES = 95;
+const MAX_WAKES = 110;
 
 const CLOUD_TINT: Record<TimeOfDay, { tint: number; alphaScale: number }> = {
-  morning: { tint: 0xfff5e8, alphaScale: 0.9 },
-  noon: { tint: 0xffffff, alphaScale: 1.0 },
-  sunset: { tint: 0xffb388, alphaScale: 0.85 },
-  night: { tint: 0x6ea0c8, alphaScale: 0.35 },
+  morning: { tint: 0xfff5e8, alphaScale: 0.72 },
+  noon: { tint: 0xdffcf5, alphaScale: 0.78 },
+  sunset: { tint: 0xffb388, alphaScale: 0.72 },
+  night: { tint: 0x6ea0c8, alphaScale: 0.25 },
 };
 
 /**
  * Layer 4 — Interactive Water Surface.
- * Renders drifting sky cloud reflections and expanding concentric
- * double-ring water ripples with refraction highlights.
+ * Renders:
+ * - Soft drifting sky reflections
+ * - Gentle flowing surface current shimmer ribbons (làn nước trôi nhẹ)
+ * - Concentric interactive ripples with refraction troughs
+ * - Delicate curved silvery wake arcs trailing behind swimming koi
+ * - Drifting Japanese red maple leaves with faint contact ripples
  */
 export class WaterSurfaceLayer {
   readonly container = new Container();
   private cloudContainer = new Container();
-  private rippleGraphics = new Graphics();
+  private currentGraphics = new Graphics();
   private shimmerGraphics = new Graphics();
+  private wakeGraphics = new Graphics();
+  private rippleGraphics = new Graphics();
+  private leavesContainer = new Container();
 
   private ripples: RippleEvent[] = [];
+  private wakes: SwimWake[] = [];
   private clouds: CloudPuff[] = [];
+  private leaves: FloatingMapleLeaf[] = [];
+  private ribbons: CurrentRibbon[] = [];
+
   private cloudTexture: Texture;
   private width = 1280;
   private height = 720;
+  private elapsed = 0;
   private cloudAlphaScale = 1;
   private targetCloudAlphaScale = 1;
-  private targetCloudTint = 0xffffff;
+  private targetCloudTint = 0xdffcf5;
 
   constructor() {
     this.container.label = 'water-surface-layer';
     this.cloudContainer.label = 'cloud-reflections';
     this.container.addChild(
       this.cloudContainer,
+      this.currentGraphics,
       this.shimmerGraphics,
+      this.wakeGraphics,
       this.rippleGraphics,
+      this.leavesContainer,
     );
 
     this.cloudTexture = this.createSoftCloudTexture();
     this.initClouds();
+    this.initRibbons();
+    this.initFloatingLeaves();
   }
 
   private createSoftCloudTexture(): Texture {
@@ -69,9 +120,9 @@ export class WaterSurfaceLayer {
         size / 2,
         size / 2,
       );
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
-      grad.addColorStop(0.45, 'rgba(240, 250, 255, 0.16)');
-      grad.addColorStop(1, 'rgba(240, 250, 255, 0)');
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.4)');
+      grad.addColorStop(0.45, 'rgba(215, 248, 242, 0.14)');
+      grad.addColorStop(1, 'rgba(215, 248, 242, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
     }
@@ -80,13 +131,13 @@ export class WaterSurfaceLayer {
 
   private initClouds(): void {
     const rng = createRng(90210);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 5; i++) {
       const sprite = new Sprite(this.cloudTexture);
       sprite.anchor.set(0.5);
       sprite.blendMode = 'screen';
-      const scaleX = 1.6 + rng() * 2.2;
-      const scaleY = 1.0 + rng() * 1.4;
-      const baseAlpha = 0.06 + rng() * 0.055;
+      const scaleX = 1.8 + rng() * 2.1;
+      const scaleY = 1.1 + rng() * 1.2;
+      const baseAlpha = 0.04 + rng() * 0.04;
       sprite.scale.set(scaleX, scaleY);
       sprite.alpha = baseAlpha;
       this.cloudContainer.addChild(sprite);
@@ -95,10 +146,107 @@ export class WaterSurfaceLayer {
         y: rng() * this.height,
         scaleX,
         scaleY,
-        speed: 6 + rng() * 9,
+        speed: 7 + rng() * 8,
         baseAlpha,
         sprite,
       });
+    }
+  }
+
+  private initRibbons(): void {
+    const rng = createRng(441122);
+    for (let i = 0; i < 16; i++) {
+      this.ribbons.push({
+        x: rng() * this.width,
+        y: rng() * this.height,
+        len: 85 + rng() * 115,
+        speed: 14 + rng() * 18,
+        phase: rng() * Math.PI * 2,
+        alpha: 0.045 + rng() * 0.05,
+      });
+    }
+  }
+
+  private initFloatingLeaves(): void {
+    const rng = createRng(773311);
+    const leafSpots = [
+      { nx: 0.71, ny: 0.14, scale: 0.95, color: 0xc8392b },
+      { nx: 0.65, ny: 0.28, scale: 0.85, color: 0xb83226 },
+      { nx: 0.09, ny: 0.45, scale: 0.78, color: 0xd4452f },
+      { nx: 0.22, ny: 0.74, scale: 0.9, color: 0xc93b2a },
+      { nx: 0.72, ny: 0.83, scale: 1.02, color: 0xd94b30 },
+    ];
+
+    for (let i = 0; i < leafSpots.length; i++) {
+      const spot = leafSpots[i];
+      const shadow = new Graphics();
+      const leaf = new Graphics();
+      this.drawMapleLeaf(shadow, 14 * spot.scale, 0x03181e, 0.34, false);
+      this.drawMapleLeaf(leaf, 14 * spot.scale, spot.color, 0.96, true);
+      this.leavesContainer.addChild(shadow, leaf);
+
+      this.leaves.push({
+        x: spot.nx * this.width,
+        y: spot.ny * this.height,
+        vx: (rng() - 0.5) * 4,
+        vy: (rng() - 0.5) * 3,
+        rot: rng() * Math.PI * 2,
+        vRot: (rng() - 0.5) * 0.08,
+        scale: spot.scale,
+        color: spot.color,
+        shadow,
+        leaf,
+        rippleTimer: 1.5 + rng() * 2.5,
+      });
+    }
+  }
+
+  private drawMapleLeaf(
+    g: Graphics,
+    size: number,
+    color: number,
+    alpha: number,
+    withDetail: boolean,
+  ): void {
+    // 7-lobed Japanese Momiji maple leaf silhouette
+    const lobes = [
+      { a: -Math.PI * 0.5, len: 1.15 },
+      { a: -Math.PI * 0.22, len: 0.98 },
+      { a: Math.PI * 0.06, len: 0.78 },
+      { a: Math.PI * 0.34, len: 0.45 },
+      { a: Math.PI * 0.66, len: 0.45 },
+      { a: Math.PI * 0.94, len: 0.78 },
+      { a: -Math.PI * 0.78, len: 0.98 },
+    ];
+
+    g.beginPath();
+    lobes.forEach((l, i) => {
+      const tipX = Math.cos(l.a) * size * l.len;
+      const tipY = Math.sin(l.a) * size * l.len;
+      const next = lobes[(i + 1) % lobes.length];
+      let midA = (l.a + next.a) * 0.5;
+      if (i === lobes.length - 1) midA += Math.PI;
+      const valleyX = Math.cos(midA) * size * 0.28;
+      const valleyY = Math.sin(midA) * size * 0.28;
+      if (i === 0) g.moveTo(tipX, tipY);
+      else g.lineTo(tipX, tipY);
+      g.lineTo(valleyX, valleyY);
+    });
+    g.closePath();
+    g.fill({ color, alpha });
+
+    if (withDetail) {
+      g.stroke({ color: 0xffb388, alpha: 0.28, width: 0.7 });
+      // Delicate veins + tiny stem
+      for (let i = 0; i < 5; i++) {
+        const l = lobes[i === 3 ? 6 : i === 4 ? 5 : i];
+        g.moveTo(0, 0)
+          .lineTo(Math.cos(l.a) * size * l.len * 0.72, Math.sin(l.a) * size * l.len * 0.72)
+          .stroke({ color: 0xffcaa8, alpha: 0.25, width: 0.6 });
+      }
+      g.moveTo(0, size * 0.2)
+        .lineTo(0, size * 0.72)
+        .stroke({ color: 0x6b221a, alpha: 0.85, width: 1.0 });
     }
   }
 
@@ -109,8 +257,17 @@ export class WaterSurfaceLayer {
   }
 
   resize(width: number, height: number): void {
+    const prevW = this.width;
+    const prevH = this.height;
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
+
+    if (prevW > 1 && prevH > 1) {
+      for (const leaf of this.leaves) {
+        leaf.x = (leaf.x / prevW) * this.width;
+        leaf.y = (leaf.y / prevH) * this.height;
+      }
+    }
   }
 
   spawnRipple(
@@ -128,7 +285,7 @@ export class WaterSurfaceLayer {
       y,
       radius: 4 + clamped * 3,
       maxRadius: 56 + clamped * 76,
-      alpha: Math.min(0.68, 0.28 + clamped * 0.22),
+      alpha: Math.min(0.68, 0.26 + clamped * 0.22),
       strength: clamped,
       speed: 44 + clamped * 26,
       tint,
@@ -136,8 +293,23 @@ export class WaterSurfaceLayer {
   }
 
   /**
-   * Allows lily pads and other floating flora to react subtly to active ripples.
+   * Emits a delicate curved wake arc trailing beside/behind a swimming koi.
    */
+  spawnWake(x: number, y: number, angle: number, size = 1): void {
+    if (this.wakes.length >= MAX_WAKES) {
+      this.wakes.shift();
+    }
+    this.wakes.push({
+      x,
+      y,
+      angle,
+      radius: 10 * size,
+      maxRadius: 52 * size,
+      alpha: 0.34,
+      spread: 0.72 + Math.random() * 0.25,
+    });
+  }
+
   getRippleForceAt(x: number, y: number): { dx: number; dy: number } {
     let fx = 0;
     let fy = 0;
@@ -156,7 +328,9 @@ export class WaterSurfaceLayer {
   }
 
   update(dt: number): void {
-    // 1. Update drifting sky cloud reflections
+    this.elapsed += dt;
+
+    // 1. Drifting sky reflections
     this.cloudAlphaScale = lerp(
       this.cloudAlphaScale,
       this.targetCloudAlphaScale,
@@ -164,7 +338,7 @@ export class WaterSurfaceLayer {
     );
     for (const c of this.clouds) {
       c.x += c.speed * dt;
-      c.y += Math.sin(c.x * 0.002) * 1.5 * dt;
+      c.y += Math.sin(c.x * 0.002) * 1.4 * dt;
       if (c.x - 280 > this.width) {
         c.x = -280;
         c.y = Math.random() * this.height;
@@ -174,7 +348,58 @@ export class WaterSurfaceLayer {
       c.sprite.tint = this.targetCloudTint;
     }
 
-    // 2. Update & draw concentric ripples
+    // 2. Subtle flowing water current ribbons (làn nước trôi nhẹ)
+    this.currentGraphics.clear();
+    for (const r of this.ribbons) {
+      r.x += r.speed * dt;
+      r.y += Math.sin(this.elapsed * 0.45 + r.phase) * 5 * dt;
+      if (r.x - r.len > this.width + 40) {
+        r.x = -r.len - 20;
+        r.y = 40 + Math.random() * Math.max(100, this.height - 80);
+      }
+
+      const waveY = Math.sin(this.elapsed * 0.9 + r.phase) * 9;
+      this.currentGraphics
+        .moveTo(r.x, r.y)
+        .bezierCurveTo(
+          r.x + r.len * 0.33,
+          r.y + waveY,
+          r.x + r.len * 0.66,
+          r.y - waveY,
+          r.x + r.len,
+          r.y + waveY * 0.3,
+        )
+        .stroke({
+          color: 0xc2f5ec,
+          alpha: r.alpha * this.cloudAlphaScale,
+          width: 1.4,
+          cap: 'round',
+        });
+    }
+
+    // 3. Delicate curved swimming wakes around koi (matches reference)
+    this.wakeGraphics.clear();
+    for (let i = this.wakes.length - 1; i >= 0; i--) {
+      const w = this.wakes[i];
+      w.radius += 22 * dt;
+      const p = w.radius / w.maxRadius;
+      if (p >= 1) {
+        this.wakes.splice(i, 1);
+        continue;
+      }
+      const alpha = Math.pow(1 - p, 1.4) * w.alpha;
+      const startA = w.angle - w.spread;
+      const endA = w.angle + w.spread;
+      // Left and right paired wake arcs trailing behind the fish
+      this.wakeGraphics
+        .arc(w.x, w.y, w.radius, startA + 0.95, endA + 0.95)
+        .stroke({ color: 0xe6fbf7, alpha: alpha * 0.85, width: Math.max(0.65, 1.45 - p * 0.85) });
+      this.wakeGraphics
+        .arc(w.x, w.y, w.radius, startA - 0.95, endA - 0.95)
+        .stroke({ color: 0xe6fbf7, alpha: alpha * 0.85, width: Math.max(0.65, 1.45 - p * 0.85) });
+    }
+
+    // 4. Concentric ripples
     this.rippleGraphics.clear();
     this.shimmerGraphics.clear();
 
@@ -190,26 +415,23 @@ export class WaterSurfaceLayer {
       }
 
       const fade = Math.pow(1 - progress, 1.55) * r.alpha;
-      const strokeW = Math.max(0.8, (2.6 - progress * 1.5) * Math.min(1.4, r.strength));
+      const strokeW = Math.max(0.75, (2.4 - progress * 1.4) * Math.min(1.35, r.strength));
 
-      // Subtle dark refraction trough right behind the crest
       this.shimmerGraphics
         .circle(r.x + 1.2, r.y + 1.5, Math.max(2, r.radius - strokeW * 1.2))
-        .stroke({ color: 0x06232b, alpha: fade * 0.34, width: strokeW * 1.35 });
+        .stroke({ color: 0x052128, alpha: fade * 0.34, width: strokeW * 1.3 });
 
-      // Primary bright ripple crest
       this.rippleGraphics
         .circle(r.x, r.y, r.radius)
-        .stroke({ color: r.tint, alpha: fade * 0.9, width: strokeW });
+        .stroke({ color: r.tint, alpha: fade * 0.88, width: strokeW });
 
-      // Trailing harmonic inner rings for realistic surface tension
       if (r.radius > 16) {
         this.rippleGraphics
           .circle(r.x, r.y, r.radius - 11)
           .stroke({
             color: r.tint,
-            alpha: fade * 0.52,
-            width: Math.max(0.7, strokeW * 0.68),
+            alpha: fade * 0.48,
+            width: Math.max(0.65, strokeW * 0.65),
           });
       }
       if (r.radius > 32 && r.strength >= 0.75) {
@@ -217,9 +439,41 @@ export class WaterSurfaceLayer {
           .circle(r.x, r.y, r.radius - 23)
           .stroke({
             color: r.tint,
-            alpha: fade * 0.28,
-            width: Math.max(0.6, strokeW * 0.45),
+            alpha: fade * 0.24,
+            width: Math.max(0.55, strokeW * 0.42),
           });
+      }
+    }
+
+    // 5. Floating red maple leaves gently drifting with subtle rings
+    for (const leaf of this.leaves) {
+      const rf = this.getRippleForceAt(leaf.x, leaf.y);
+      leaf.vx += rf.dx * 12 * dt;
+      leaf.vy += rf.dy * 12 * dt;
+      leaf.vx += Math.sin(this.elapsed * 0.35 + leaf.rot) * 1.8 * dt;
+      leaf.vy += Math.cos(this.elapsed * 0.3 + leaf.rot) * 1.4 * dt;
+      leaf.vx *= Math.pow(0.4, dt);
+      leaf.vy *= Math.pow(0.4, dt);
+
+      leaf.x += leaf.vx * dt;
+      leaf.y += leaf.vy * dt;
+      leaf.rot += leaf.vRot * dt;
+
+      // Soft wrap/bounce inside pond
+      if (leaf.x < 40) leaf.vx += 8 * dt;
+      if (leaf.x > this.width - 40) leaf.vx -= 8 * dt;
+      if (leaf.y < 40) leaf.vy += 8 * dt;
+      if (leaf.y > this.height - 40) leaf.vy -= 8 * dt;
+
+      leaf.leaf.position.set(leaf.x, leaf.y);
+      leaf.leaf.rotation = leaf.rot;
+      leaf.shadow.position.set(leaf.x + 8, leaf.y + 10);
+      leaf.shadow.rotation = leaf.rot;
+
+      leaf.rippleTimer -= dt;
+      if (leaf.rippleTimer <= 0) {
+        leaf.rippleTimer = 4.2 + Math.random() * 4.0;
+        this.spawnRipple(leaf.x, leaf.y, 0.28, 0xdcf7f2);
       }
     }
   }

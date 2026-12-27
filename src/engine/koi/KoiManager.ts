@@ -104,6 +104,7 @@ export class KoiManager {
     dt: number,
     foodTargets: FoodTarget[] = [],
     onPassiveDew?: (x: number, y: number, koiId: string) => void,
+    onWake?: (x: number, y: number, angle: number, size: number) => void,
   ): void {
     const margin = Math.min(92, Math.min(this.width, this.height) * 0.12);
 
@@ -173,7 +174,6 @@ export class KoiManager {
           steerY += (dy / d) * w;
         }
       } else if (k.wanderTimer <= 0) {
-        // Gentle meandering curve
         k.wanderTimer = 1.8 + Math.random() * 2.8;
         const wanderAngle = k.angle + (Math.random() - 0.5) * 1.3;
         steerX += Math.cos(wanderAngle) * 1.1;
@@ -190,10 +190,18 @@ export class KoiManager {
       k.targetAngle = Math.atan2(steerY, steerX);
       k.stepPhysics(dt);
 
-      // Keep strictly inside canvas bounds
       k.x = clamp(k.x, 18, this.width - 18);
       k.y = clamp(k.y, 18, this.height - 18);
       k.render();
+
+      // Emit delicate silvery swimming wake arcs behind the koi
+      if (onWake) {
+        k.wakeTimer -= dt;
+        if (k.wakeTimer <= 0) {
+          k.wakeTimer = 0.52 + Math.random() * 0.35;
+          onWake(k.x, k.y, k.angle + Math.PI, 0.72 + k.record.growth * 0.45);
+        }
+      }
 
       // Gentle passive Dew Drop generation
       if (onPassiveDew) {

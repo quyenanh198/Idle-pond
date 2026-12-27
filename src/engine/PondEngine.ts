@@ -1,8 +1,12 @@
-import { Application, Container } from 'pixi.js';
+import { Application, Container, type Filter } from 'pixi.js';
 import { RiverbedLayer } from './layers/RiverbedLayer';
 import { CausticsLayer } from './layers/CausticsLayer';
 import { WaterSurfaceLayer } from './layers/WaterSurfaceLayer';
 import { LightingLayer } from './layers/LightingLayer';
+import {
+  createWaterRefractionFilter,
+  updateWaterRefractionFilter,
+} from './layers/WaterRefractionFilter';
 import { KoiManager } from './koi/KoiManager';
 import { createStarterKoiList } from './koi/koiGenetics';
 import { LotusLayer } from './ecosystem/LotusLayer';
@@ -11,6 +15,7 @@ import { FrogManager } from './ecosystem/FrogEntity';
 import { ButterflyManager } from './ecosystem/ButterflyEntity';
 import { FoodManager } from './ecosystem/FoodManager';
 import { WeatherLayer } from './ecosystem/WeatherLayer';
+import { ShorelineLayer } from './ecosystem/ShorelineLayer';
 import type {
   ActiveTool,
   KoiRecord,
@@ -35,6 +40,11 @@ export interface PondEngineCallbacks {
 export class PondEngine {
   readonly app = new Application();
 
+  // Submerged group receives the living water-current refraction GLSL filter
+  readonly submergedContainer = new Container();
+  private refractionFilter: Filter | null = null;
+  private elapsedTime = 0;
+
   // 8 ordered rendering layers (bottom -> top)
   readonly riverbedLayerObj = new RiverbedLayer();
   readonly causticsLayerObj = new CausticsLayer();
@@ -52,6 +62,7 @@ export class PondEngine {
   readonly butterflyManager: ButterflyManager;
   readonly foodManager: FoodManager;
   readonly weatherLayer: WeatherLayer;
+  readonly shorelineLayer: ShorelineLayer;
 
   private callbacks: PondEngineCallbacks = {};
 
@@ -76,6 +87,7 @@ export class PondEngine {
   private handlePointerUpBound: () => void;
 
   constructor() {
+    this.submergedContainer.label = 'submerged-water-group';
     this.shadowLayer.label = 'shadow-layer';
     this.underwaterLayer.label = 'underwater-layer';
     this.floatingLayer.label = 'floating-layer';
@@ -88,6 +100,7 @@ export class PondEngine {
     this.butterflyManager = new ButterflyManager(this.airborneLayer);
     this.foodManager = new FoodManager(this.floatingLayer);
     this.weatherLayer = new WeatherLayer(this.airborneLayer);
+    this.shorelineLayer = new ShorelineLayer(this.airborneLayer);
 
     this.handleResizeBound = this.handleResize.bind(this);
     this.handlePointerDownBound = this.onPointerDown.bind(this);
@@ -106,7 +119,7 @@ export class PondEngine {
       antialias: true,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
-      backgroundColor: 0x0b2b34,
+      backgroundColor: 0x063844,
       preserveDrawingBuffer: true,
     });
 
@@ -120,11 +133,20 @@ export class PondEngine {
     this.app.canvas.style.height = '100%';
     container.appendChild(this.app.canvas);
 
-    this.app.stage.addChild(
+    this.submergedContainer.addChild(
       this.riverbedLayerObj.container,
       this.causticsLayerObj.container,
       this.shadowLayer,
       this.underwaterLayer,
+    );
+
+    this.refractionFilter = createWaterRefractionFilter();
+    if (this.refractionFilter) {
+      this.submergedContainer.filters = [this.refractionFilter];
+    }
+
+    this.app.stage.addChild(
+      this.submergedContainer,
       this.waterSurfaceLayerObj.container,
       this.floatingLayer,
       this.airborneLayer,
@@ -142,6 +164,7 @@ export class PondEngine {
     this.frogManager.resize(this.width, this.height);
     this.butterflyManager.resize(this.width, this.height);
     this.weatherLayer.resize(this.width, this.height);
+    this.shorelineLayer.resize(this.width, this.height);
     this.lightingLayerObj.resize(this.width, this.height);
 
     this.koiManager.syncRecords(createStarterKoiList());
@@ -292,6 +315,7 @@ export class PondEngine {
     this.frogManager.resize(this.width, this.height);
     this.butterflyManager.resize(this.width, this.height);
     this.weatherLayer.resize(this.width, this.height);
+    this.shorelineLayer.resize(this.width, this.height);
     this.lightingLayerObj.resize(this.width, this.height);
   }
 
@@ -300,15 +324,25 @@ export class PondEngine {
     const dt = rawDt * this.timeScale;
 
     if (dt > 0) {
+      this.elapsedTime += dt;
+      updateWaterRefractionFilter(this.refractionFilter, this.elapsedTime, 0.0019);
+
       const foodTargets = this.foodManager.getTargets();
 
       this.causticsLayerObj.update(dt);
-      this.koiManager.update(dt, foodTargets, (px, py, koiId) => {
-        const earned = this.callbacks.onPassiveDew?.(koiId, px, py) ?? 0;
-        if (earned > 0) {
-          this.foodManager.spawnDewPopup(px, py, earned);
-        }
-      });
+      this.koiManager.update(
+        dt,
+        foodTargets,
+        (px, py, koiId) => {
+          const earned = this.callbacks.onPassiveDew?.(koiId, px, py) ?? 0;
+          if (earned > 0) {
+            this.foodManager.spawnDewPopup(px, py, earned);
+          }
+        },
+        (wx, wy, wAngle, wSize) => {
+          this.waterSurfaceLayerObj.spawnWake(wx, wy, wAngle, wSize);
+        },
+      );
       this.turtleManager.update(dt, foodTargets);
 
       const koiPositions = this.koiManager
@@ -354,6 +388,7 @@ export class PondEngine {
       this.weatherLayer.update(dt, (rx, ry, st, tint) =>
         this.spawnRipple(rx, ry, st, tint),
       );
+      this.shorelineLayer.update(dt);
       this.lightingLayerObj.update(dt);
 
       // Gentle occasional ambient breeze ripples
@@ -385,6 +420,8 @@ export class PondEngine {
       window.removeEventListener('pointercancel', this.handlePointerUpBound);
       window.removeEventListener('resize', this.handleResizeBound);
 
+      this.refractionFilter?.destroy();
+      this.refractionFilter = null;
       this.koiManager.destroy();
       this.lotusLayer.destroy();
       this.turtleManager.destroy();
@@ -392,6 +429,7 @@ export class PondEngine {
       this.butterflyManager.destroy();
       this.foodManager.destroy();
       this.weatherLayer.destroy();
+      this.shorelineLayer.destroy();
       this.lightingLayerObj.destroy();
       this.riverbedLayerObj.destroy();
       this.causticsLayerObj.destroy();
