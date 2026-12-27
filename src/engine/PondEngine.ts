@@ -8,6 +8,7 @@ import { LotusLayer } from './ecosystem/LotusLayer';
 import { TurtleManager } from './ecosystem/TurtleEntity';
 import { FrogManager } from './ecosystem/FrogEntity';
 import { ButterflyManager } from './ecosystem/ButterflyEntity';
+import { FoodManager } from './ecosystem/FoodManager';
 import type {
   ActiveTool,
   KoiRecord,
@@ -15,6 +16,15 @@ import type {
   TimeOfDay,
   WeatherMode,
 } from './types';
+
+export interface PondEngineCallbacks {
+  onSelectKoi?: (id: string | null) => void;
+  onKoiEat?: (koiId: string, x: number, y: number) => number;
+  onTurtleEat?: (x: number, y: number) => number;
+  onPassiveDew?: (koiId: string, x: number, y: number) => number;
+  onWaterPlop?: (strength: number) => void;
+  onFrogSplash?: () => void;
+}
 
 /**
  * Core PixiJS v8 Pond Engine.
@@ -38,6 +48,9 @@ export class PondEngine {
   readonly turtleManager: TurtleManager;
   readonly frogManager: FrogManager;
   readonly butterflyManager: ButterflyManager;
+  readonly foodManager: FoodManager;
+
+  private callbacks: PondEngineCallbacks = {};
 
   private width = window.innerWidth;
   private height = window.innerHeight;
@@ -71,11 +84,16 @@ export class PondEngine {
     this.turtleManager = new TurtleManager(this.shadowLayer, this.underwaterLayer);
     this.frogManager = new FrogManager(this.floatingLayer);
     this.butterflyManager = new ButterflyManager(this.airborneLayer);
+    this.foodManager = new FoodManager(this.floatingLayer);
 
     this.handleResizeBound = this.handleResize.bind(this);
     this.handlePointerDownBound = this.onPointerDown.bind(this);
     this.handlePointerMoveBound = this.onPointerMove.bind(this);
     this.handlePointerUpBound = this.onPointerUp.bind(this);
+  }
+
+  setCallbacks(callbacks: PondEngineCallbacks): void {
+    this.callbacks = callbacks;
   }
 
   async init(container: HTMLElement): Promise<void> {
@@ -204,18 +222,28 @@ export class PondEngine {
   private onPointerDown(e: PointerEvent): void {
     this.isPointerDown = true;
     const { x, y } = this.getCanvasPoint(e);
-    if (this.activeTool === 'ripple') {
+
+    if (this.activeTool === 'feed') {
+      this.foodManager.dropPellet(x, y);
+      this.spawnRipple(x, y, 0.55, 0xfff3cf);
+      this.koiManager.attractToPoint(x, y, 320, 1.15);
+      this.callbacks.onWaterPlop?.(0.5);
+    } else {
       const clickedFrog = this.frogManager.tryClickFrog(
         x,
         y,
         this.lotusLayer.getPadAnchors(),
         (sx, sy, st) => this.spawnRipple(sx, sy, st),
       );
-      if (!clickedFrog) {
+      if (clickedFrog) {
+        this.callbacks.onFrogSplash?.();
+      } else {
         const hitKoi = this.koiManager.hitTest(x, y);
         this.koiManager.setSelectedKoi(hitKoi);
+        this.callbacks.onSelectKoi?.(hitKoi);
         this.spawnRipple(x, y, hitKoi ? 0.9 : 1.15);
         this.koiManager.attractToPoint(x, y, 320, 0.95);
+        this.callbacks.onWaterPlop?.(hitKoi ? 0.7 : 0.95);
       }
     }
     this.lastDragRippleAt = performance.now();
@@ -224,11 +252,16 @@ export class PondEngine {
   private onPointerMove(e: PointerEvent): void {
     if (!this.isPointerDown) return;
     const now = performance.now();
-    if (now - this.lastDragRippleAt < 85) return;
+    const interval = this.activeTool === 'feed' ? 140 : 85;
+    if (now - this.lastDragRippleAt < interval) return;
     this.lastDragRippleAt = now;
 
     const { x, y } = this.getCanvasPoint(e);
-    if (this.activeTool === 'ripple') {
+    if (this.activeTool === 'feed') {
+      this.foodManager.dropPellet(x, y);
+      this.spawnRipple(x, y, 0.42, 0xfff3cf);
+      this.callbacks.onWaterPlop?.(0.32);
+    } else {
       this.spawnRipple(x, y, 0.65);
       this.koiManager.attractToPoint(x, y, 220, 0.55);
     }
@@ -257,9 +290,44 @@ export class PondEngine {
     const dt = rawDt * this.timeScale;
 
     if (dt > 0) {
+      const foodTargets = this.foodManager.getTargets();
+
       this.causticsLayerObj.update(dt);
-      this.koiManager.update(dt);
-      this.turtleManager.update(dt);
+      this.koiManager.update(dt, foodTargets, (px, py, koiId) => {
+        const earned = this.callbacks.onPassiveDew?.(koiId, px, py) ?? 0;
+        if (earned > 0) {
+          this.foodManager.spawnDewPopup(px, py, earned);
+        }
+      });
+      this.turtleManager.update(dt, foodTargets);
+
+      const koiPositions = this.koiManager
+        .getEntities()
+        .map((k) => ({ id: k.id, x: k.x, y: k.y }));
+      const turtlePositions = this.turtleManager.getPositions();
+
+      this.foodManager.update(
+        dt,
+        koiPositions,
+        turtlePositions,
+        (koiId, fx, fy) => {
+          this.spawnRipple(fx, fy, 0.85, 0xfff5d8);
+          this.callbacks.onWaterPlop?.(0.6);
+          const earned = this.callbacks.onKoiEat?.(koiId, fx, fy) ?? 0;
+          if (earned > 0) {
+            this.foodManager.spawnDewPopup(fx, fy, earned);
+          }
+        },
+        (fx, fy) => {
+          this.spawnRipple(fx, fy, 0.72, 0xd9fff0);
+          this.callbacks.onWaterPlop?.(0.45);
+          const earned = this.callbacks.onTurtleEat?.(fx, fy) ?? 0;
+          if (earned > 0) {
+            this.foodManager.spawnDewPopup(fx, fy, earned);
+          }
+        },
+      );
+
       this.waterSurfaceLayerObj.update(dt);
       this.lotusLayer.update(dt, (lx, ly) =>
         this.waterSurfaceLayerObj.getRippleForceAt(lx, ly),
@@ -267,7 +335,10 @@ export class PondEngine {
       this.frogManager.update(
         dt,
         this.lotusLayer.getPadAnchors(),
-        (sx, sy, st) => this.spawnRipple(sx, sy, st),
+        (sx, sy, st) => {
+          this.spawnRipple(sx, sy, st);
+          if (st >= 1.1) this.callbacks.onFrogSplash?.();
+        },
       );
       this.butterflyManager.update(dt, this.lotusLayer.getFlowerAnchors());
 
@@ -305,6 +376,7 @@ export class PondEngine {
       this.turtleManager.destroy();
       this.frogManager.destroy();
       this.butterflyManager.destroy();
+      this.foodManager.destroy();
       this.riverbedLayerObj.destroy();
       this.causticsLayerObj.destroy();
       this.waterSurfaceLayerObj.destroy();

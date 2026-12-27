@@ -1,0 +1,337 @@
+import { create } from 'zustand';
+import {
+  createKoiId,
+  createStarterKoiList,
+  generateKoiName,
+  generateRandomGenome,
+  RARITY_META,
+} from '../engine/koi/koiGenetics';
+import type {
+  ActiveTool,
+  AudioVolumes,
+  KoiPatternType,
+  KoiRecord,
+  ModalType,
+  PhotoFilter,
+  PondDecorCounts,
+  TimeOfDay,
+  WeatherMode,
+} from '../engine/types';
+
+const SAVE_KEY = 'idle-pond-save-v1';
+
+export const SHOP_PRICES = {
+  koiEgg: 45,
+  lotus: 35,
+  turtle: 90,
+  frog: 70,
+  butterfly: 55,
+  breed: 60,
+} as const;
+
+export const SHOP_LIMITS: PondDecorCounts & { maxKoi: number } = {
+  maxKoi: 18,
+  lotusCount: 20,
+  turtleCount: 6,
+  frogCount: 6,
+  butterflyCount: 8,
+};
+
+interface SavedState {
+  dewDrops: number;
+  koiList: KoiRecord[];
+  decor: PondDecorCounts;
+  koiDex: KoiPatternType[];
+  timeOfDay: TimeOfDay;
+  weather: WeatherMode;
+  audio: AudioVolumes;
+}
+
+const DEFAULT_AUDIO: AudioVolumes = {
+  muted: false,
+  master: 0.72,
+  water: 0.65,
+  rain: 0.55,
+  sfx: 0.75,
+  chimes: 0.65,
+};
+
+function loadInitialState(): SavedState {
+  const starterKoi = createStarterKoiList();
+  const defaults: SavedState = {
+    dewDrops: 180,
+    koiList: starterKoi,
+    decor: {
+      lotusCount: 12,
+      turtleCount: 2,
+      frogCount: 2,
+      butterflyCount: 3,
+    },
+    koiDex: Array.from(new Set(starterKoi.map((k) => k.genome.patternType))),
+    timeOfDay: 'noon',
+    weather: 'clear',
+    audio: DEFAULT_AUDIO,
+  };
+
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<SavedState>;
+    if (!Array.isArray(parsed.koiList) || parsed.koiList.length === 0) {
+      return defaults;
+    }
+    return {
+      dewDrops: typeof parsed.dewDrops === 'number' ? parsed.dewDrops : defaults.dewDrops,
+      koiList: parsed.koiList,
+      decor: {
+        lotusCount: parsed.decor?.lotusCount ?? defaults.decor.lotusCount,
+        turtleCount: parsed.decor?.turtleCount ?? defaults.decor.turtleCount,
+        frogCount: parsed.decor?.frogCount ?? defaults.decor.frogCount,
+        butterflyCount: parsed.decor?.butterflyCount ?? defaults.decor.butterflyCount,
+      },
+      koiDex: Array.isArray(parsed.koiDex) ? parsed.koiDex : defaults.koiDex,
+      timeOfDay: parsed.timeOfDay ?? defaults.timeOfDay,
+      weather: parsed.weather ?? defaults.weather,
+      audio: { ...DEFAULT_AUDIO, ...(parsed.audio ?? {}) },
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function persistState(s: SavedState): void {
+  try {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export interface PondStoreState extends SavedState {
+  selectedKoiId: string | null;
+  activeTool: ActiveTool;
+  activeModal: ModalType;
+  zenMode: boolean;
+  photoMode: boolean;
+  photoTimeScale: 0 | 0.25 | 1;
+  photoFilter: PhotoFilter;
+  photoFrame: boolean;
+  parentSlotA: string | null;
+  parentSlotB: string | null;
+  lastHatchedKoiId: string | null;
+
+  // Actions
+  addDew: (amount: number) => void;
+  recordKoiMeal: (koiId: string) => number;
+  selectKoi: (id: string | null) => void;
+  renameKoi: (id: string, name: string) => void;
+  addKoiRecord: (record: KoiRecord) => void;
+  setActiveTool: (tool: ActiveTool) => void;
+  setActiveModal: (modal: ModalType) => void;
+  toggleZenMode: () => void;
+  setTimeOfDay: (time: TimeOfDay) => void;
+  cycleTimeOfDay: () => void;
+  toggleWeather: () => void;
+  setPhotoMode: (enabled: boolean) => void;
+  setPhotoTimeScale: (scale: 0 | 0.25 | 1) => void;
+  setPhotoFilter: (filter: PhotoFilter) => void;
+  togglePhotoFrame: () => void;
+  setParentSlot: (slot: 'A' | 'B', id: string | null) => void;
+  updateAudio: (patch: Partial<AudioVolumes>) => void;
+  clearLastHatched: () => void;
+
+  // Shop actions
+  buyKoiEgg: () => KoiRecord | null;
+  buyDecor: (kind: keyof PondDecorCounts) => boolean;
+}
+
+const initial = loadInitialState();
+
+const saveSnapshot = (state: PondStoreState) => {
+  persistState({
+    dewDrops: state.dewDrops,
+    koiList: state.koiList,
+    decor: state.decor,
+    koiDex: state.koiDex,
+    timeOfDay: state.timeOfDay,
+    weather: state.weather,
+    audio: state.audio,
+  });
+};
+
+const TIME_ORDER: TimeOfDay[] = ['morning', 'noon', 'sunset', 'night'];
+
+export const usePondStore = create<PondStoreState>((set, get) => ({
+  ...initial,
+  selectedKoiId: null,
+  activeTool: 'ripple',
+  activeModal: null,
+  zenMode: false,
+  photoMode: false,
+  photoTimeScale: 1,
+  photoFilter: 'natural',
+  photoFrame: true,
+  parentSlotA: null,
+  parentSlotB: null,
+  lastHatchedKoiId: null,
+
+  addDew: (amount) =>
+    set((state) => {
+      const next = { ...state, dewDrops: Math.max(0, state.dewDrops + Math.round(amount)) };
+      saveSnapshot(next);
+      return { dewDrops: next.dewDrops };
+    }),
+
+  recordKoiMeal: (koiId) => {
+    let earned = 8;
+    set((state) => {
+      const koiList = state.koiList.map((k) => {
+        if (k.id !== koiId) return k;
+        const mult = RARITY_META[k.genome.rarity].dewMultiplier;
+        earned = Math.round(6 * mult + 2);
+        return {
+          ...k,
+          mealsEaten: k.mealsEaten + 1,
+          growth: Math.min(1, k.growth + 0.045),
+        };
+      });
+      const next = {
+        ...state,
+        koiList,
+        dewDrops: state.dewDrops + earned,
+      };
+      saveSnapshot(next);
+      return { koiList, dewDrops: next.dewDrops };
+    });
+    return earned;
+  },
+
+  selectKoi: (id) => set({ selectedKoiId: id }),
+
+  renameKoi: (id, name) =>
+    set((state) => {
+      const trimmed = name.trim().slice(0, 18);
+      if (!trimmed) return {};
+      const koiList = state.koiList.map((k) =>
+        k.id === id ? { ...k, name: trimmed } : k,
+      );
+      saveSnapshot({ ...state, koiList });
+      return { koiList };
+    }),
+
+  addKoiRecord: (record) =>
+    set((state) => {
+      const koiList = [...state.koiList, record];
+      const koiDex = state.koiDex.includes(record.genome.patternType)
+        ? state.koiDex
+        : [...state.koiDex, record.genome.patternType];
+      const next = { ...state, koiList, koiDex, lastHatchedKoiId: record.id };
+      saveSnapshot(next);
+      return { koiList, koiDex, lastHatchedKoiId: record.id };
+    }),
+
+  setActiveTool: (tool) => set({ activeTool: tool }),
+  setActiveModal: (modal) => set({ activeModal: modal }),
+  toggleZenMode: () => set((s) => ({ zenMode: !s.zenMode, activeModal: null })),
+
+  setTimeOfDay: (time) =>
+    set((state) => {
+      const next = { ...state, timeOfDay: time };
+      saveSnapshot(next);
+      return { timeOfDay: time };
+    }),
+
+  cycleTimeOfDay: () => {
+    const idx = TIME_ORDER.indexOf(get().timeOfDay);
+    const nextTime = TIME_ORDER[(idx + 1) % TIME_ORDER.length];
+    get().setTimeOfDay(nextTime);
+  },
+
+  toggleWeather: () =>
+    set((state) => {
+      const weather: WeatherMode = state.weather === 'clear' ? 'rain' : 'clear';
+      saveSnapshot({ ...state, weather });
+      return { weather };
+    }),
+
+  setPhotoMode: (enabled) =>
+    set({
+      photoMode: enabled,
+      activeModal: null,
+      selectedKoiId: null,
+      photoTimeScale: enabled ? 1 : 1,
+    }),
+
+  setPhotoTimeScale: (scale) => set({ photoTimeScale: scale }),
+  setPhotoFilter: (filter) => set({ photoFilter: filter }),
+  togglePhotoFrame: () => set((s) => ({ photoFrame: !s.photoFrame })),
+
+  setParentSlot: (slot, id) =>
+    set(slot === 'A' ? { parentSlotA: id } : { parentSlotB: id }),
+
+  updateAudio: (patch) =>
+    set((state) => {
+      const audio = { ...state.audio, ...patch };
+      saveSnapshot({ ...state, audio });
+      return { audio };
+    }),
+
+  clearLastHatched: () => set({ lastHatchedKoiId: null }),
+
+  buyKoiEgg: () => {
+    const state = get();
+    if (
+      state.dewDrops < SHOP_PRICES.koiEgg ||
+      state.koiList.length >= SHOP_LIMITS.maxKoi
+    ) {
+      return null;
+    }
+    const genome = generateRandomGenome();
+    const newKoi: KoiRecord = {
+      id: createKoiId(),
+      name: generateKoiName(),
+      genome,
+      growth: 0.34,
+      bornAt: Date.now(),
+      mealsEaten: 0,
+    };
+    const koiList = [...state.koiList, newKoi];
+    const koiDex = state.koiDex.includes(genome.patternType)
+      ? state.koiDex
+      : [...state.koiDex, genome.patternType];
+    const next = {
+      ...state,
+      dewDrops: state.dewDrops - SHOP_PRICES.koiEgg,
+      koiList,
+      koiDex,
+      lastHatchedKoiId: newKoi.id,
+    };
+    saveSnapshot(next);
+    set({
+      dewDrops: next.dewDrops,
+      koiList,
+      koiDex,
+      lastHatchedKoiId: newKoi.id,
+    });
+    return newKoi;
+  },
+
+  buyDecor: (kind) => {
+    const state = get();
+    const priceMap: Record<keyof PondDecorCounts, number> = {
+      lotusCount: SHOP_PRICES.lotus,
+      turtleCount: SHOP_PRICES.turtle,
+      frogCount: SHOP_PRICES.frog,
+      butterflyCount: SHOP_PRICES.butterfly,
+    };
+    const cost = priceMap[kind];
+    if (state.dewDrops < cost || state.decor[kind] >= SHOP_LIMITS[kind]) {
+      return false;
+    }
+    const decor = { ...state.decor, [kind]: state.decor[kind] + 1 };
+    const dewDrops = state.dewDrops - cost;
+    saveSnapshot({ ...state, dewDrops, decor });
+    set({ dewDrops, decor });
+    return true;
+  },
+}));
