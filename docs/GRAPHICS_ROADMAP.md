@@ -4,6 +4,12 @@ Ngày 26/12/2026 · [Audit và bằng chứng](GRAPHICS_AUDIT.md) · Mốc so s�
 
 **Đích đầu tiên** là một hồ hoàn chỉnh với ba cá mẫu, ánh sáng vùng nông và bờ hồ thích ứng màn hình. Dùng cùng dữ liệu chơi để so với bản hiện tại. Các mục dưới đây là công việc đề xuất, chưa nghiệm thu. Mọi con số hiệu năng là mục tiêu thử nghiệm.
 
+## ART-01–10 • Đã bàn giao mỹ thuật v1.0
+
+[Thư mục và hướng dẫn ghép](../art/zen-garden/README.md) · [Manifest](../art/zen-garden/manifest.json) · [Desktop](../art/zen-garden/desktop.webp) · [Mobile](../art/zen-garden/mobile.webp) · [UI](../art/zen-garden/panels.webp)
+
+Đã có 188 mẫu ART-01–08, 20 icon, 7 nền chủ đề, đáy hồ trống và 3 bảng minh họa. Đã kiểm tra file và bản ghép tĩnh. **Chờ Antigravity tích hợp và kiểm thử.** G0–G8 giữ nguyên tiêu chí nghiệm thu. Ưu tiên thử 3 cá mẫu và hồ có trang trí động trước khi thay toàn bộ cảnh.
+
 ## Bàn giao cho Antigravity • Đọc trước khi triển khai
 
 **Phân công áp dụng cho toàn bộ G0–G8 bên dưới.** ChatGPT phụ trách mỹ thuật và duyệt hình ảnh. Antigravity phụ trách toàn bộ code, tích hợp và gameplay. Giữ nguyên các thay đổi đã hoạt động. Dùng checklist G0–G8 để kiểm chứng phần còn thiếu trước khi làm lại.
@@ -33,7 +39,7 @@ Hai bản build thành công. Đã so ảnh Chromium dùng SwiftShader, DPR 1, t
 
 ### Kế hoạch tài nguyên do ChatGPT phụ trách
 
-Các mã ART là hạng mục thiết kế. Số lượng là mục tiêu dài hạn, chưa xác nhận bàn giao. Tổng 188 tính từ ART-01 đến ART-08. UI và chủ đề theo dõi riêng.
+Các mã ART là hạng mục thiết kế. Số lượng đã bàn giao theo manifest v1.0. Tổng 188 tính từ ART-01 đến ART-08. UI và chủ đề theo dõi riêng.
 
 | Mã | Hạng mục | Số lượng | Mốc tích hợp |
 |---|---|---:|---|
@@ -50,8 +56,8 @@ Các mã ART là hạng mục thiết kế. Số lượng là mục tiêu dài h
 
 ### Đợt tiếp theo
 
-1. **Antigravity** ưu tiên G0, phân bố 18 cá trên màn dọc, điểm neo sen sau resize và mặt nạ ánh sáng G3. Dùng tài nguyên hiện có làm dự phòng trong khi chờ mẫu mới.
-2. **ChatGPT** chuẩn bị mẫu 4 đá phiến có mép ướt và rêu bám khe, 3 lá, 2 hoa sen, 2 dương xỉ, cùng Kohaku, Tancho và Ogon có vây trong dần về mép. Mẫu bóng mềm và ánh sáng vùng nông đi kèm.
+1. **Antigravity** ưu tiên G0, phân bố 18 cá trên màn dọc, điểm neo sen sau resize và mặt nạ ánh sáng G3. Giữ tài nguyên hiện có làm dự phòng khi tích hợp bộ v1.0.
+2. **ChatGPT** đã bàn giao mẫu 4 đá phiến có mép ướt và rêu bám khe, 3 lá, 2 hoa sen, 2 dương xỉ, cùng Kohaku, Tancho và Ogon có vây trong dần về mép. Mẫu bóng mềm và ánh sáng vùng nông đi kèm.
 3. **Khi bàn giao** ghi mã ART, phiên bản, đường dẫn thực, kích thước, điểm neo, lớp hiển thị và quy tắc ghép. Nếu thiếu asset, Antigravity ghi rõ mã đang chờ và tiếp tục hạng mục độc lập. Giữ nguyên luật lai khi thay hình cá.
 4. **Antigravity** gửi commit, ảnh cùng cảnh trước/sau, video chuyển động, số đo và kết quả hồi quy theo phiếu cuối tài liệu. **ChatGPT** duyệt phần nhìn theo từng mã ART. Ghi riêng trạng thái đã tích hợp, đã kiểm thử kỹ thuật và đã duyệt mỹ thuật.
 

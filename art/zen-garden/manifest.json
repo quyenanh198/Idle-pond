@@ -1,0 +1,3410 @@
+{
+  "version": "1.0.0",
+  "units": "px; frame [x,y,w,h] top-left; anchor [u,v] within frame",
+  "atlas": [
+    {
+      "file": "fins.webp",
+      "width": 1344,
+      "height": 1008,
+      "sha256": "1d4d51160660fbb542c40cd0f6932ca65efe855da78c1ba1dc7e3ffa37ff8a1c",
+      "frames": [
+        {
+          "id": "pearl-tail-01",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            65,
+            88,
+            206,
+            160
+          ],
+          "anchor": [
+            0.5,
+            0.025
+          ]
+        },
+        {
+          "id": "pearl-tail-02",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            373,
+            56,
+            262,
+            224
+          ],
+          "anchor": [
+            0.5,
+            0.025
+          ]
+        },
+        {
+          "id": "pearl-tail-03",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            702,
+            28,
+            275,
+            280
+          ],
+          "anchor": [
+            0.5,
+            0.025
+          ]
+        },
+        {
+          "id": "pearl-tail-04",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            1031,
+            13,
+            290,
+            309
+          ],
+          "anchor": [
+            0.5,
+            0.025
+          ]
+        },
+        {
+          "id": "pectoral-01",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            94,
+            428,
+            147,
+            151
+          ],
+          "anchor": [
+            0.05,
+            0.04
+          ]
+        },
+        {
+          "id": "pectoral-02",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            394,
+            404,
+            220,
+            199
+          ],
+          "anchor": [
+            0.05,
+            0.04
+          ]
+        },
+        {
+          "id": "pectoral-03",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            732,
+            372,
+            215,
+            263
+          ],
+          "anchor": [
+            0.05,
+            0.04
+          ]
+        },
+        {
+          "id": "pectoral-04",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            1038,
+            359,
+            275,
+            289
+          ],
+          "anchor": [
+            0.05,
+            0.04
+          ]
+        },
+        {
+          "id": "gold-tail-01",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            61,
+            755,
+            214,
+            170
+          ],
+          "anchor": [
+            0.5,
+            0.025
+          ]
+        },
+        {
+          "id": "gold-tail-02",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            371,
+            720,
+            266,
+            239
+          ],
+          "anchor": [
+            0.5,
+            0.025
+          ]
+        },
+        {
+          "id": "gold-tail-03",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            698,
+            691,
+            284,
+            297
+          ],
+          "anchor": [
+            0.5,
+            0.025
+          ]
+        },
+        {
+          "id": "gold-tail-04",
+          "art": "ART-06",
+          "layer": "koi-fins",
+          "frame": [
+            1029,
+            676,
+            294,
+            328
+          ],
+          "anchor": [
+            0.5,
+            0.025
+          ]
+        }
+      ]
+    },
+    {
+      "file": "icons.png",
+      "width": 480,
+      "height": 384,
+      "sha256": "08feadbdba8bc12cf1cc2da4bd5fb4ab46afd3b717edc59479d0fe9e9d70983d",
+      "frames": [
+        {
+          "id": "ui-dew",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            0,
+            0,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-koi",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            96,
+            0,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-sun",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            192,
+            0,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-rain",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            288,
+            0,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-audio",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            384,
+            0,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-camera",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            0,
+            96,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-ripple",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            96,
+            96,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-feed",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            192,
+            96,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-breed",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            288,
+            96,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-lotus",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            384,
+            96,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-hide",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            0,
+            192,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-view",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            96,
+            192,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-moon",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            192,
+            192,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-close",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            288,
+            192,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-plus",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            384,
+            192,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-check",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            0,
+            288,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-heart",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            96,
+            288,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-tune",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            192,
+            288,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-save",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            288,
+            288,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ui-back",
+          "art": "ART-09",
+          "layer": "hud",
+          "frame": [
+            384,
+            288,
+            96,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "file": "koi.webp",
+      "width": 1280,
+      "height": 1280,
+      "sha256": "2c814a1e2dbf6e1468177af294943342b7428353a389246612f23486d45e6516",
+      "frames": [
+        {
+          "id": "kohaku",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            81,
+            22,
+            157,
+            276
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "tancho",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            402,
+            23,
+            156,
+            274
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ogon",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            714,
+            22,
+            171,
+            276
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "sanke",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            1040,
+            21,
+            159,
+            278
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "showa",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            82,
+            342,
+            155,
+            275
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "asagi",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            399,
+            341,
+            161,
+            277
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "utsuri",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            718,
+            343,
+            164,
+            273
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "butterfly",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            1025,
+            333,
+            189,
+            293
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "platinum",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            81,
+            658,
+            158,
+            283
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "kin-ki",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            399,
+            663,
+            162,
+            274
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "bronze",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            717,
+            663,
+            165,
+            273
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "net",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            1042,
+            663,
+            156,
+            274
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "red-black",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            79,
+            981,
+            162,
+            278
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lemon",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            399,
+            979,
+            162,
+            282
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "orange-net",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            718,
+            979,
+            163,
+            281
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "midnight",
+          "art": "ART-04",
+          "layer": "koi-reference",
+          "frame": [
+            1041,
+            982,
+            158,
+            275
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "file": "life.webp",
+      "width": 1280,
+      "height": 960,
+      "sha256": "dd55f62c6f2bac3023d24e1de8d053e200e90b14eeb4f15d54de7e3d35962893",
+      "frames": [
+        {
+          "id": "turtle-01",
+          "art": "ART-07",
+          "layer": "submerged",
+          "frame": [
+            48,
+            4,
+            223,
+            312
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "turtle-02",
+          "art": "ART-07",
+          "layer": "submerged",
+          "frame": [
+            359,
+            4,
+            241,
+            312
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "turtle-03",
+          "art": "ART-07",
+          "layer": "submerged",
+          "frame": [
+            680,
+            4,
+            239,
+            312
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "turtle-04",
+          "art": "ART-07",
+          "layer": "submerged",
+          "frame": [
+            1002,
+            4,
+            235,
+            312
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "frog-01",
+          "art": "ART-07",
+          "layer": "floating",
+          "frame": [
+            32,
+            345,
+            255,
+            270
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "frog-02",
+          "art": "ART-07",
+          "layer": "floating",
+          "frame": [
+            356,
+            351,
+            247,
+            258
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "frog-03",
+          "art": "ART-07",
+          "layer": "floating",
+          "frame": [
+            673,
+            347,
+            253,
+            265
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "frog-04",
+          "art": "ART-07",
+          "layer": "floating",
+          "frame": [
+            993,
+            350,
+            254,
+            260
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "butterfly-01",
+          "art": "ART-07",
+          "layer": "air",
+          "frame": [
+            4,
+            695,
+            312,
+            209
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "butterfly-02",
+          "art": "ART-07",
+          "layer": "air",
+          "frame": [
+            324,
+            682,
+            312,
+            236
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "butterfly-03",
+          "art": "ART-07",
+          "layer": "air",
+          "frame": [
+            644,
+            685,
+            312,
+            230
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "butterfly-04",
+          "art": "ART-07",
+          "layer": "air",
+          "frame": [
+            964,
+            685,
+            312,
+            230
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "file": "lotus.webp",
+      "width": 960,
+      "height": 1680,
+      "sha256": "e5878a9b70d84a2dba336d085f73d5d8c8bb32e121cd16e93f9bc40561046895",
+      "frames": [
+        {
+          "id": "lotus-01",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            73,
+            54,
+            94,
+            132
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-02",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            291,
+            46,
+            138,
+            148
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-03",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            512,
+            38,
+            175,
+            163
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-04",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            731,
+            29,
+            218,
+            182
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-05",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            73,
+            293,
+            94,
+            133
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-06",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            291,
+            288,
+            137,
+            143
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-07",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            510,
+            277,
+            179,
+            165
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-08",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            727,
+            265,
+            225,
+            190
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-09",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            68,
+            531,
+            104,
+            137
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-10",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            286,
+            522,
+            148,
+            155
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-11",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            506,
+            513,
+            187,
+            174
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "lotus-12",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            724,
+            499,
+            232,
+            201
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-01",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            48,
+            779,
+            143,
+            121
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-02",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            270,
+            761,
+            179,
+            157
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-03",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            506,
+            759,
+            188,
+            162
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-04",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            744,
+            757,
+            192,
+            165
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-05",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            25,
+            997,
+            190,
+            166
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-06",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            264,
+            997,
+            191,
+            165
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-07",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            498,
+            990,
+            204,
+            179
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-08",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            735,
+            990,
+            209,
+            179
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-09",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            20,
+            1233,
+            200,
+            173
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-10",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            261,
+            1233,
+            198,
+            173
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-11",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            498,
+            1232,
+            204,
+            175
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-12",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            736,
+            1233,
+            207,
+            173
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-13",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            19,
+            1472,
+            201,
+            176
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-14",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            259,
+            1473,
+            201,
+            174
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-15",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            497,
+            1472,
+            206,
+            176
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "pad-16",
+          "art": "ART-02",
+          "layer": "floating",
+          "frame": [
+            735,
+            1471,
+            210,
+            177
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "file": "masks.png",
+      "width": 1024,
+      "height": 1152,
+      "sha256": "5ff0ea3ddd7b3f66bf655e6c733f45085500558d32653738683908141882db6a",
+      "frames": [
+        {
+          "id": "kohaku-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            0,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "kohaku-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            0,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "kohaku-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            0,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "tancho-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            0,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "tancho-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            96,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "tancho-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            96,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "ogon-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            96,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "ogon-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            96,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "ogon-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            192,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "sanke-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            192,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "sanke-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            192,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "sanke-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            192,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "showa-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            288,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "showa-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            288,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "showa-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            288,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "asagi-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            288,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "asagi-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            384,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "asagi-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            384,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "utsuri-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            384,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "utsuri-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            384,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "utsuri-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            480,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "butterfly-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            480,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "butterfly-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            480,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "butterfly-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            480,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "platinum-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            576,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "platinum-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            576,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "platinum-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            576,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "kin-ki-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            576,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "kin-ki-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            672,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "kin-ki-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            672,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "bronze-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            672,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "bronze-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            672,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "bronze-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            768,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "net-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            768,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "net-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            768,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "net-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            768,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "red-black-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            864,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "red-black-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            864,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "red-black-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            864,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "lemon-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            864,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "lemon-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            960,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "lemon-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            960,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "orange-net-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            960,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "orange-net-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            960,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "orange-net-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            0,
+            1056,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "pigment"
+        },
+        {
+          "id": "midnight-1",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            256,
+            1056,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "midnight-2",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            512,
+            1056,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        },
+        {
+          "id": "midnight-3",
+          "art": "ART-05",
+          "layer": "body-uv",
+          "frame": [
+            768,
+            1056,
+            256,
+            96
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "usage": "sheen"
+        }
+      ]
+    },
+    {
+      "file": "plants.webp",
+      "width": 1152,
+      "height": 1440,
+      "sha256": "eaf8e5924fc28f69e9ba3a4922860ec5c436b1fcb25575c9ec83c89691fb6c7f",
+      "frames": [
+        {
+          "id": "fern-01",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            23,
+            28,
+            242,
+            231
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "fern-02",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            317,
+            45,
+            229,
+            198
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "fern-03",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            598,
+            24,
+            244,
+            239
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "fern-04",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            882,
+            29,
+            251,
+            230
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "maple-01",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            27,
+            322,
+            233,
+            219
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "maple-02",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            318,
+            322,
+            227,
+            220
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "maple-03",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            603,
+            319,
+            233,
+            226
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "maple-04",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            889,
+            317,
+            238,
+            230
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "bamboo-01",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            31,
+            609,
+            225,
+            221
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "bamboo-02",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            327,
+            614,
+            210,
+            212
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "bamboo-03",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            602,
+            610,
+            236,
+            219
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "bamboo-04",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            885,
+            620,
+            245,
+            200
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "reed-01",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            31,
+            901,
+            226,
+            214
+          ],
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        {
+          "id": "reed-02",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            318,
+            898,
+            227,
+            219
+          ],
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        {
+          "id": "reed-03",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            610,
+            896,
+            220,
+            224
+          ],
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        {
+          "id": "reed-04",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            890,
+            902,
+            235,
+            211
+          ],
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        {
+          "id": "moss-01",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            28,
+            1200,
+            232,
+            191
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "moss-02",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            318,
+            1205,
+            228,
+            182
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "moss-03",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            603,
+            1198,
+            233,
+            195
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "moss-04",
+          "art": "ART-03",
+          "layer": "shore",
+          "frame": [
+            889,
+            1200,
+            237,
+            192
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "file": "rock.webp",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "85c66b2bab11fc90eae97cbc4954f7c51530dcd625a4a817f7752117f4cc58db",
+      "frames": [
+        {
+          "id": "rock-01",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            23,
+            36,
+            209,
+            183
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-02",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            283,
+            35,
+            202,
+            185
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-03",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            532,
+            40,
+            216,
+            175
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-04",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            782,
+            48,
+            228,
+            160
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-05",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            1065,
+            29,
+            174,
+            197
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-06",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            1302,
+            49,
+            212,
+            158
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-07",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            18,
+            295,
+            220,
+            177
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-08",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            278,
+            308,
+            212,
+            152
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-09",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            535,
+            296,
+            209,
+            176
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-10",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            781,
+            313,
+            229,
+            141
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-11",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            1066,
+            285,
+            172,
+            197
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-12",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            1299,
+            292,
+            218,
+            183
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-13",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            13,
+            549,
+            229,
+            182
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-14",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            280,
+            548,
+            208,
+            183
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-15",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            536,
+            546,
+            207,
+            187
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-16",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            782,
+            563,
+            227,
+            153
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-17",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            1053,
+            542,
+            198,
+            196
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-18",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            1294,
+            551,
+            228,
+            178
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-19",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            10,
+            798,
+            235,
+            196
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-20",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            273,
+            803,
+            222,
+            186
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-21",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            533,
+            804,
+            213,
+            184
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-22",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            773,
+            808,
+            246,
+            175
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-23",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            1058,
+            790,
+            188,
+            212
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rock-24",
+          "art": "ART-01",
+          "layer": "shore",
+          "frame": [
+            1293,
+            807,
+            230,
+            178
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "file": "water.png",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "30141543f60c9267e25cfdb771601fbed347fbcfd57e0478db42e973f5843102",
+      "frames": [
+        {
+          "id": "ring-1",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            0,
+            0,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ring-2",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            256,
+            0,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ring-3",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            512,
+            0,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "ring-4",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            768,
+            0,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "wake-1",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            0,
+            256,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.125
+          ]
+        },
+        {
+          "id": "wake-2",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            256,
+            256,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.125
+          ]
+        },
+        {
+          "id": "wake-3",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            512,
+            256,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.125
+          ]
+        },
+        {
+          "id": "wake-4",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            768,
+            256,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.125
+          ]
+        },
+        {
+          "id": "glint-1",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            0,
+            512,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "glint-2",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            256,
+            512,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "glint-3",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            512,
+            512,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "glint-4",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            768,
+            512,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rain-1",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            0,
+            768,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rain-2",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            256,
+            768,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rain-3",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            512,
+            768,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "rain-4",
+          "art": "ART-08",
+          "layer": "surface",
+          "frame": [
+            768,
+            768,
+            256,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "file": "weed.webp",
+      "width": 1280,
+      "height": 960,
+      "sha256": "4d31ada5a9c4f20c01c54d6d0f07d24746fc4bc76411bd0a6c3a069ab33cea6d",
+      "frames": [
+        {
+          "id": "weed-01",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            21,
+            34,
+            277,
+            251
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-02",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            356,
+            27,
+            248,
+            266
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-03",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            668,
+            32,
+            264,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-04",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            983,
+            31,
+            274,
+            258
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-05",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            20,
+            339,
+            279,
+            281
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-06",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            340,
+            333,
+            279,
+            294
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-07",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            664,
+            343,
+            272,
+            274
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-08",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            976,
+            333,
+            288,
+            293
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-09",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            28,
+            672,
+            264,
+            256
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-10",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            346,
+            664,
+            267,
+            272
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-11",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            666,
+            668,
+            268,
+            264
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "id": "weed-12",
+          "art": "ART-03",
+          "layer": "submerged",
+          "frame": [
+            977,
+            670,
+            285,
+            259
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    }
+  ],
+  "extra": [
+    {
+      "file": "bed.webp",
+      "width": 1672,
+      "height": 941,
+      "sha256": "8dcf5ffd630e01bf49fabd813f5d883912cd490e157afbcd62126afb2afa1310",
+      "id": "bed",
+      "label": "bed",
+      "art": "ART-01",
+      "layer": "background",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "bg0.webp",
+      "width": 1672,
+      "height": 941,
+      "sha256": "3c31c7af7e8df19fba411434b6a669f3e502f90196cdd22c47284b64db572fde",
+      "id": "bg0",
+      "label": "Zen Garden",
+      "art": "ART-10",
+      "layer": "background",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "bg1.webp",
+      "width": 1672,
+      "height": 941,
+      "sha256": "a02525622db4baa18e5666f42449987424f9be7824cd3da55dd0d7677822e89f",
+      "id": "bg1",
+      "label": "Lotus Sanctuary",
+      "art": "ART-10",
+      "layer": "background",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "bg2.webp",
+      "width": 1672,
+      "height": 941,
+      "sha256": "6e45f2c3b7dc0aa61787a505adf2e79e22579186092068a9cf5617e861e4eb3e",
+      "id": "bg2",
+      "label": "Bamboo Forest",
+      "art": "ART-10",
+      "layer": "background",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "bg3.webp",
+      "width": 1672,
+      "height": 941,
+      "sha256": "e8f8dd8b075c7201f9178bee1823386b44249285afd7fc780ec10d0aa56e6ada",
+      "id": "bg3",
+      "label": "Moonlight Pond",
+      "art": "ART-10",
+      "layer": "background",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "bg4.webp",
+      "width": 1672,
+      "height": 941,
+      "sha256": "fbdd3e5de23112b7317ceb6a4036ac49c7c1688d4c33f87f4399cabff0d5277a",
+      "id": "bg4",
+      "label": "Autumn Serenity",
+      "art": "ART-10",
+      "layer": "background",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "bg5.webp",
+      "width": 1672,
+      "height": 941,
+      "sha256": "d23035970df2c306a26ec3bdf49cc8387cc6676c402ecb4c3e4e31564c0669ab",
+      "id": "bg5",
+      "label": "Snow Garden",
+      "art": "ART-10",
+      "layer": "background",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "bg6.webp",
+      "width": 1672,
+      "height": 941,
+      "sha256": "22089706b8452e1b34498b2347313417b8a6c5a95974d4edf5fbf1779dcbe19d",
+      "id": "bg6",
+      "label": "Celestial Pond",
+      "art": "ART-10",
+      "layer": "background",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "desktop.webp",
+      "width": 1280,
+      "height": 760,
+      "sha256": "fded3632cf6e0e3450fc8a6834b2a5c5106b8cc018701899da9c29d3068a5ba1",
+      "id": "desktop",
+      "label": "desktop",
+      "art": "ART-09",
+      "layer": "mockup",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "mobile.webp",
+      "width": 390,
+      "height": 844,
+      "sha256": "cae98b7dc959b61fe368c68a298f03e90c8880602ac45add184771320c2637d2",
+      "id": "mobile",
+      "label": "mobile",
+      "art": "ART-09",
+      "layer": "mockup",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "panels.webp",
+      "width": 1112,
+      "height": 832,
+      "sha256": "95845053494fe608c6eb877ef6d0649506d0baa60c68b64249ae17e717954ae0",
+      "id": "panels",
+      "label": "panels",
+      "art": "ART-09",
+      "layer": "mockup",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    }
+  ]
+}
