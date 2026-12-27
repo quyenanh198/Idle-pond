@@ -356,6 +356,7 @@ export class PondEngine {
       this.lotusLayer.resize(this.width, this.height);
       this.turtleManager.resize(this.width, this.height);
       this.frogManager.resize(this.width, this.height);
+      this.frogManager.snapSittingToPads(this.lotusLayer.getPadAnchors());
       this.butterflyManager.resize(this.width, this.height);
       this.weatherLayer.resize(this.width, this.height);
       this.shorelineLayer.resize(this.width, this.height);

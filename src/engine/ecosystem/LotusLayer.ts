@@ -20,7 +20,9 @@ interface LotusPadItem {
   y: number;
   vx: number;
   vy: number;
+  baseRadius: number;
   radius: number;
+  responsiveScale: number;
   notchAngle: number;
   swayPhase: number;
   swaySpeed: number;
@@ -52,16 +54,38 @@ export class LotusLayer {
     this.setCount(this.targetCount);
   }
 
+  private computeResponsiveScale(w: number, h: number): number {
+    const shortSide = Math.min(w, h);
+    const isPortrait = w < h;
+    // Shrink clusters slightly on narrow portrait screens so center stays 70–80% open
+    const base = isPortrait ? shortSide / 580 : shortSide / 720;
+    return Math.min(1.18, Math.max(0.62, base));
+  }
+
   resize(width: number, height: number): void {
     this.width = Math.max(320, width);
     this.height = Math.max(240, height);
+    const isPortrait = this.width < this.height;
+    const scaleFactor = this.computeResponsiveScale(this.width, this.height);
+
     for (const pad of this.pads) {
+      // Keep top-left / bottom-right clusters clear of TopBar & BottomDock on narrow portrait screens
+      const targetNY = isPortrait
+        ? pad.normY < 0.5
+          ? Math.max(0.14, pad.normY)
+          : Math.min(0.84, pad.normY)
+        : pad.normY;
       pad.baseX = pad.normX * this.width;
-      pad.baseY = pad.normY * this.height;
-      if (pad.x === 0 && pad.y === 0) {
-        pad.x = pad.baseX;
-        pad.y = pad.baseY;
-      }
+      pad.baseY = targetNY * this.height;
+      pad.x = pad.baseX;
+      pad.y = pad.baseY;
+      pad.vx = 0;
+      pad.vy = 0;
+      pad.responsiveScale = scaleFactor;
+      pad.radius = pad.baseRadius * scaleFactor;
+      pad.container.scale.set(scaleFactor);
+      pad.shadow.scale.set(scaleFactor);
+      pad.flowerGfx?.scale.set(pad.flowerScale * scaleFactor);
     }
   }
 
@@ -78,32 +102,43 @@ export class LotusLayer {
       removed.flowerGfx?.destroy();
     }
 
+    const scaleFactor = this.computeResponsiveScale(this.width, this.height);
+    const isPortrait = this.width < this.height;
+
     while (this.pads.length < this.targetCount) {
       const idx = this.pads.length;
       const spot = LOTUS_CLUSTERS[idx];
       const rng = createRng(8820 + idx * 149);
-      const scaleFactor = Math.min(1.18, Math.max(0.78, Math.min(this.width, this.height) / 720));
-      const radius = spot.r * (0.94 + rng() * 0.14) * scaleFactor;
+      const baseRadius = spot.r * (0.94 + rng() * 0.14);
+      const radius = baseRadius * scaleFactor;
       const notchAngle = rng() * Math.PI * 2;
       const hasFlower = Boolean(spot.flower);
       const flowerType = spot.flower ?? 'pink';
 
       const shadow = new Graphics();
       const padGfx = new Graphics();
-      this.drawPadShadow(shadow, radius, notchAngle);
-      this.drawLilyPad(padGfx, radius, notchAngle, rng, idx % 3);
+      this.drawPadShadow(shadow, baseRadius, notchAngle);
+      this.drawLilyPad(padGfx, baseRadius, notchAngle, rng, idx % 3);
 
       let flowerGfx: Graphics | null = null;
       if (hasFlower) {
         flowerGfx = new Graphics();
-        this.drawLotusFlower(flowerGfx, radius * 0.72, flowerType, rng);
+        this.drawLotusFlower(flowerGfx, baseRadius * 0.72, flowerType, rng);
       }
 
+      const targetNY = isPortrait
+        ? spot.ny < 0.5
+          ? Math.max(0.14, spot.ny)
+          : Math.min(0.84, spot.ny)
+        : spot.ny;
       const bx = spot.nx * this.width;
-      const by = spot.ny * this.height;
+      const by = targetNY * this.height;
       shadow.position.set(bx + 10, by + 13);
       padGfx.position.set(bx, by);
+      padGfx.scale.set(scaleFactor);
+      shadow.scale.set(scaleFactor);
       flowerGfx?.position.set(bx, by);
+      flowerGfx?.scale.set(scaleFactor);
 
       this.shadowLayer.addChild(shadow);
       this.floatingLayer.addChild(padGfx);
@@ -119,7 +154,9 @@ export class LotusLayer {
         y: by,
         vx: 0,
         vy: 0,
+        baseRadius,
         radius,
+        responsiveScale: scaleFactor,
         notchAngle,
         swayPhase: rng() * Math.PI * 2,
         swaySpeed: 0.42 + rng() * 0.3,
@@ -364,7 +401,7 @@ export class LotusLayer {
         pad.flowerGfx.position.set(drawX, drawY);
         pad.flowerGfx.rotation = rot * 1.15;
         const breathe = 1 + Math.sin(this.elapsed * 0.65 + pad.swayPhase) * 0.025;
-        pad.flowerGfx.scale.set(pad.flowerScale * breathe);
+        pad.flowerGfx.scale.set(pad.flowerScale * pad.responsiveScale * breathe);
       }
     }
   }

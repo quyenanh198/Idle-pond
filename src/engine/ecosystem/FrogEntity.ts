@@ -231,6 +231,21 @@ export class FrogManager {
     }
   }
 
+  /**
+   * Immediately snaps sitting frogs onto updated lily pad anchors after resize/orientation change.
+   */
+  snapSittingToPads(pads: LotusPadAnchor[]): void {
+    if (pads.length === 0) return;
+    for (const f of this.frogs) {
+      if (f.state !== 'sitting') continue;
+      const pad = pads.find((p) => p.id === f.padId) ?? pads[0];
+      f.padId = pad.id;
+      f.x = pad.x + Math.cos(f.angle + 0.5) * pad.radius * 0.25;
+      f.y = pad.y + Math.sin(f.angle + 0.5) * pad.radius * 0.25;
+      f.container.position.set(f.x, f.y);
+    }
+  }
+
   tryClickFrog(
     x: number,
     y: number,
