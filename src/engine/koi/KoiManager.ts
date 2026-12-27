@@ -138,29 +138,45 @@ export class KoiManager {
       let alignY = 0;
       let neighbors = 0;
 
+      const selfScale = 0.58 + k.record.growth * 0.56;
+      const selfBodyLen = 82 * selfScale;
+
       for (let j = 0; j < this.entities.length; j++) {
         if (i === j) continue;
         const other = this.entities[j];
         const dx = k.x - other.x;
         const dy = k.y - other.y;
         const d = Math.hypot(dx, dy);
-        if (d > 0.1 && d < 88) {
-          const push = (88 - d) / 88;
+
+        const otherScale = 0.58 + other.record.growth * 0.56;
+        const otherBodyLen = 82 * otherScale;
+        // Size-aware separation radius scaled down gently when swimming at different depths
+        const sepRadius = (selfBodyLen + otherBodyLen) * 0.58;
+        const depthFactor = Math.max(0.28, 1 - Math.abs(k.depth - other.depth) * 1.45);
+
+        if (d > 0.1 && d < sepRadius) {
+          const push = ((sepRadius - d) / sepRadius) * depthFactor;
           sepX += (dx / d) * push;
           sepY += (dy / d) * push;
         }
-        if (d < 190) {
+        if (d < 190 && Math.abs(k.depth - other.depth) < 0.35) {
           alignX += Math.cos(other.angle);
           alignY += Math.sin(other.angle);
           neighbors++;
         }
       }
 
-      steerX += sepX * 1.45;
-      steerY += sepY * 1.45;
-      if (neighbors > 0 && !k.interestPoint) {
-        steerX += (alignX / neighbors) * 0.25;
-        steerY += (alignY / neighbors) * 0.25;
+      steerX += sepX * 1.65;
+      steerY += sepY * 1.65;
+
+      const nearEdge =
+        k.x < margin * 1.25 ||
+        k.x > this.width - margin * 1.25 ||
+        k.y < margin * 1.25 ||
+        k.y > this.height - margin * 1.25;
+      if (neighbors > 0 && !k.interestPoint && !nearEdge) {
+        steerX += (alignX / neighbors) * 0.22;
+        steerY += (alignY / neighbors) * 0.22;
       }
 
       // Curiosity toward pointer ripple or food
@@ -194,12 +210,18 @@ export class KoiManager {
       k.y = clamp(k.y, 18, this.height - 18);
       k.render();
 
-      // Emit delicate silvery swimming wake arcs behind the koi
-      if (onWake) {
+      // Emit delicate silvery swimming wake arcs only when moving near the surface (G3.4)
+      if (onWake && k.speed > 18 && k.depth < 0.78) {
         k.wakeTimer -= dt;
         if (k.wakeTimer <= 0) {
-          k.wakeTimer = 0.52 + Math.random() * 0.35;
-          onWake(k.x, k.y, k.angle + Math.PI, 0.72 + k.record.growth * 0.45);
+          k.wakeTimer = 0.5 + Math.random() * 0.32;
+          const speedScale = clamp(k.speed / 36, 0.75, 1.25);
+          onWake(
+            k.x,
+            k.y,
+            k.angle + Math.PI,
+            (0.68 + k.record.growth * 0.42) * speedScale,
+          );
         }
       }
 
