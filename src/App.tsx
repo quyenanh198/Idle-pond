@@ -1,6 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Eye } from 'lucide-react';
 import { PondEngine } from './engine/PondEngine';
+import {
+  graphicsConfig,
+  type QualityPreset,
+} from './engine/config/graphicsConfig';
 import { SoundscapeEngine } from './audio/SoundscapeEngine';
 import { usePondStore } from './store/usePondStore';
 import { TopBar } from './components/TopBar';
@@ -19,6 +23,9 @@ export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<PondEngine | null>(null);
   const audioRef = useRef<SoundscapeEngine | null>(null);
+  const [qualityPreset, setQualityPreset] = useState<QualityPreset>(
+    graphicsConfig.qualityPreset,
+  );
 
   const koiList = usePondStore((s) => s.koiList);
   const decor = usePondStore((s) => s.decor);
@@ -145,6 +152,11 @@ export default function App() {
     audioRef.current?.playZenChime();
   };
 
+  const handleChangePreset = (preset: QualityPreset) => {
+    setQualityPreset(preset);
+    engineRef.current?.applyGraphicsPreset(preset);
+  };
+
   return (
     <div className="relative w-full h-full overflow-hidden">
       <div
@@ -166,7 +178,11 @@ export default function App() {
           <ShopModal onPurchaseChime={playChime} />
           <BreedingModal onBreedSuccess={playChime} />
           <FishCollectionModal />
-          <AudioPopover onTestChime={playChime} />
+          <AudioPopover
+            onTestChime={playChime}
+            qualityPreset={qualityPreset}
+            onChangePreset={handleChangePreset}
+          />
         </>
       )}
 

@@ -241,16 +241,18 @@ function paintKoiBodyTexture(
     }
   }
 
-  // 3. Subtle overlapping koi scale lattice (prominent on Ogon/Asagi, delicate on white/red)
+  // 3. Subtle overlapping koi scale lattice (prominent on Ogon/Asagi, crisp on Kohaku/Tancho/Showa)
   const scaleAlpha =
     genome.patternType === 'ogon' || genome.patternType === 'asagi'
-      ? 0.26
-      : 0.09 + genome.metallicSheen * 0.14;
+      ? 0.3
+      : 0.12 + genome.metallicSheen * 0.15;
   ctx.strokeStyle =
     genome.patternType === 'showa'
-      ? `rgba(255, 255, 255, ${scaleAlpha * 0.75})`
-      : `rgba(24, 34, 38, ${scaleAlpha})`;
-  ctx.lineWidth = 1.0;
+      ? `rgba(255, 255, 255, ${scaleAlpha * 0.72})`
+      : genome.patternType === 'ogon'
+        ? `rgba(128, 72, 10, ${scaleAlpha * 0.85})`
+        : `rgba(22, 34, 40, ${scaleAlpha})`;
+  ctx.lineWidth = 1.05;
 
   const colStep = 9;
   const rowStep = 8;
@@ -262,17 +264,28 @@ function paintKoiBodyTexture(
       ctx.beginPath();
       ctx.arc(sx, sy, 4.6, -Math.PI * 0.48, Math.PI * 0.48);
       ctx.stroke();
+
+      // Delicate sunlit scale glints near the dorsal ridge for lively semi-realistic shimmer
+      if (Math.abs(row) <= 1 && (genome.patternType === 'ogon' || genome.patternType === 'asagi' || genome.metallicSheen > 0.35)) {
+        const glintAlpha =
+          (genome.patternType === 'ogon' ? 0.34 : 0.18 + genome.metallicSheen * 0.18) *
+          (col > 5 && col < 21 ? 1 : 0.45);
+        ctx.fillStyle = `rgba(255, 252, 232, ${glintAlpha})`;
+        ctx.beginPath();
+        ctx.arc(sx + 1.4, sy, 1.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
   // 4. 3D cylindrical flank shading (adds believable volume under water)
   const cylGrad = ctx.createLinearGradient(0, cy - maxHW, 0, cy + maxHW);
-  cylGrad.addColorStop(0, 'rgba(6, 24, 32, 0.42)');
-  cylGrad.addColorStop(0.2, 'rgba(6, 24, 32, 0.12)');
-  cylGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.12)');
-  cylGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
-  cylGrad.addColorStop(0.82, 'rgba(6, 24, 32, 0.14)');
-  cylGrad.addColorStop(1, 'rgba(6, 24, 32, 0.46)');
+  cylGrad.addColorStop(0, 'rgba(5, 22, 30, 0.46)');
+  cylGrad.addColorStop(0.2, 'rgba(6, 24, 32, 0.14)');
+  cylGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.14)');
+  cylGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.09)');
+  cylGrad.addColorStop(0.82, 'rgba(6, 24, 32, 0.16)');
+  cylGrad.addColorStop(1, 'rgba(5, 22, 30, 0.48)');
   ctx.fillStyle = cylGrad;
   ctx.fillRect(0, 0, w, h);
 
@@ -289,7 +302,7 @@ function paintKoiBodyTexture(
   ctx.stroke();
 
   // 5. Sunlit dorsal metallic sheen highlight ridge
-  const sheenStrength = 0.18 + genome.metallicSheen * 0.28;
+  const sheenStrength = 0.22 + genome.metallicSheen * 0.28;
   const ridgeGrad = ctx.createLinearGradient(snoutX, 0, w * 0.72, 0);
   ridgeGrad.addColorStop(0, `rgba(255, 255, 255, ${sheenStrength * 0.4})`);
   ridgeGrad.addColorStop(0.24, `rgba(255, 255, 255, ${sheenStrength})`);

@@ -501,7 +501,30 @@ export class KoiEntity {
       .closePath()
       .fill({ color: finBaseColor, alpha: 0.62 });
 
-    fins.stroke({ color: 0xffffff, alpha: 0.22, width: 0.75 });
+    fins.stroke({ color: 0xffffff, alpha: 0.26, width: 0.85 });
+
+    // Silky pearlescent inner veil near tail base for luminous translucent depth
+    const innerLen = tailLen * 0.52;
+    const innerSpread = tailSpread * 0.58;
+    const innerTipX = tailBase.x - tailN.tx * innerLen + tailN.nx * tailWave * 0.48;
+    const innerTipY = tailBase.y - tailN.ty * innerLen + tailN.ny * tailWave * 0.48;
+    fins
+      .moveTo(tailBase.x + tailN.nx * 1.8, tailBase.y + tailN.ny * 1.8)
+      .quadraticCurveTo(
+        tailBase.x - tailN.tx * innerLen * 0.5 + tailN.nx * innerSpread * 0.72,
+        tailBase.y - tailN.ty * innerLen * 0.5 + tailN.ny * innerSpread * 0.72,
+        innerTipX + tailN.nx * innerSpread * 0.55,
+        innerTipY + tailN.ny * innerSpread * 0.55,
+      )
+      .lineTo(innerTipX, innerTipY)
+      .quadraticCurveTo(
+        tailBase.x - tailN.tx * innerLen * 0.5 - tailN.nx * innerSpread * 0.72,
+        tailBase.y - tailN.ty * innerLen * 0.5 - tailN.ny * innerSpread * 0.72,
+        tailBase.x - tailN.nx * 1.8,
+        tailBase.y - tailN.ny * 1.8,
+      )
+      .closePath()
+      .fill({ color: 0xffffff, alpha: 0.2 });
 
     // Delicate radiating fin rays across the veil tail
     for (let r = -4; r <= 4; r++) {
@@ -511,7 +534,7 @@ export class KoiEntity {
       fins
         .moveTo(tailBase.x, tailBase.y)
         .lineTo(targetX, targetY)
-        .stroke({ color: 0xffffff, alpha: 0.22, width: 0.72 });
+        .stroke({ color: 0xffffff, alpha: 0.26, width: 0.78 });
     }
 
     // 3. Main koi body: deforming high-res cached Mesh (G2) or Graphics fallback
@@ -693,6 +716,25 @@ export class KoiEntity {
       .closePath()
       .fill({ color, alpha });
 
+    // Silky pearlescent inner sheen along fin base
+    const innerTipX = ax + cos * length * 0.56;
+    const innerTipY = ay + sin * length * 0.56;
+    g.moveTo(ax, ay)
+      .quadraticCurveTo(
+        ax + cos * length * 0.24 + nx * width * 0.56,
+        ay + sin * length * 0.24 + ny * width * 0.56,
+        innerTipX,
+        innerTipY,
+      )
+      .quadraticCurveTo(
+        ax + cos * length * 0.34 - nx * width * 0.42,
+        ay + sin * length * 0.34 - ny * width * 0.42,
+        ax - nx * width * 0.14,
+        ay - ny * width * 0.14,
+      )
+      .closePath()
+      .fill({ color: 0xffffff, alpha: 0.18 });
+
     // Subtle veil fin rays
     for (let i = 0; i < 4; i++) {
       const f = i / 3;
@@ -700,7 +742,7 @@ export class KoiEntity {
       const ry = lerp(c1y, c2y, f * 0.68 + 0.14);
       g.moveTo(ax, ay)
         .lineTo((tipX + rx) * 0.5, (tipY + ry) * 0.5)
-        .stroke({ color: 0xffffff, alpha: 0.2, width: 0.65 });
+        .stroke({ color: 0xffffff, alpha: 0.25, width: 0.72 });
     }
   }
 

@@ -10,7 +10,12 @@ export interface GraphicsConfig {
   enableRefraction: boolean;
 }
 
-export const QUALITY_PRESETS: Record<QualityPreset, Omit<GraphicsConfig, 'qualityPreset'>> = {
+const GRAPHICS_STORAGE_KEY = 'idle-pond-graphics-v1';
+
+export const QUALITY_PRESETS: Record<
+  QualityPreset,
+  Omit<GraphicsConfig, 'qualityPreset'>
+> = {
   eco: {
     koiRenderer: 'graphics',
     refractionPx: 0,
@@ -31,9 +36,24 @@ export const QUALITY_PRESETS: Record<QualityPreset, Omit<GraphicsConfig, 'qualit
   },
 };
 
+function loadSavedPreset(): QualityPreset {
+  if (typeof window === 'undefined') return 'high';
+  try {
+    const raw = window.localStorage.getItem(GRAPHICS_STORAGE_KEY);
+    if (raw === 'eco' || raw === 'balanced' || raw === 'high') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'high';
+}
+
+const initialPreset = loadSavedPreset();
+
 export const graphicsConfig: GraphicsConfig = {
-  qualityPreset: 'high',
-  ...QUALITY_PRESETS.high,
+  qualityPreset: initialPreset,
+  ...QUALITY_PRESETS[initialPreset],
 };
 
 export function setGraphicsPreset(preset: QualityPreset): void {
@@ -43,4 +63,12 @@ export function setGraphicsPreset(preset: QualityPreset): void {
   graphicsConfig.refractionPx = next.refractionPx;
   graphicsConfig.maxDpr = next.maxDpr;
   graphicsConfig.enableRefraction = next.enableRefraction;
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(GRAPHICS_STORAGE_KEY, preset);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
 }

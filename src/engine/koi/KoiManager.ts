@@ -73,6 +73,45 @@ export class KoiManager {
     });
   }
 
+  /**
+   * Rebuilds all koi entities (e.g. when toggling mesh <-> graphics renderer preset)
+   * while preserving each fish's position, heading, depth, and animation phase.
+   */
+  rebuildAll(): void {
+    const snapshots = this.entities.map((e) => ({
+      record: e.record,
+      x: e.x,
+      y: e.y,
+      angle: e.angle,
+      targetAngle: e.targetAngle,
+      speed: e.speed,
+      depth: e.depth,
+      targetDepth: e.targetDepth,
+      swimPhase: e.swimPhase,
+      selected: e.selected,
+    }));
+
+    for (const e of this.entities) {
+      this.shadowLayer.removeChild(e.shadowGraphics);
+      this.underwaterLayer.removeChild(e.container);
+      e.destroy();
+    }
+    this.entities = [];
+
+    for (const snap of snapshots) {
+      const entity = new KoiEntity(snap.record, snap.x, snap.y, snap.angle);
+      entity.targetAngle = snap.targetAngle;
+      entity.speed = snap.speed;
+      entity.depth = snap.depth;
+      entity.targetDepth = snap.targetDepth;
+      entity.swimPhase = snap.swimPhase;
+      entity.selected = snap.selected;
+      this.shadowLayer.addChild(entity.shadowGraphics);
+      this.underwaterLayer.addChild(entity.container);
+      this.entities.push(entity);
+    }
+  }
+
   setSelectedKoi(id: string | null): void {
     this.selectedId = id;
     for (const e of this.entities) {

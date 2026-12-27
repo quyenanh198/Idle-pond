@@ -7,6 +7,11 @@ import {
   createWaterRefractionFilter,
   updateWaterRefractionFilter,
 } from './layers/WaterRefractionFilter';
+import {
+  graphicsConfig,
+  setGraphicsPreset,
+  type QualityPreset,
+} from './config/graphicsConfig';
 import { KoiManager } from './koi/KoiManager';
 import { createStarterKoiList } from './koi/koiGenetics';
 import { LotusLayer } from './ecosystem/LotusLayer';
@@ -118,7 +123,7 @@ export class PondEngine {
     await this.app.init({
       resizeTo: window,
       antialias: true,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      resolution: Math.min(window.devicePixelRatio || 1, graphicsConfig.maxDpr),
       autoDensity: true,
       backgroundColor: 0x063844,
       preserveDrawingBuffer: true,
@@ -141,9 +146,11 @@ export class PondEngine {
       this.underwaterLayer,
     );
 
-    this.refractionFilter = createWaterRefractionFilter();
-    if (this.refractionFilter) {
-      this.submergedContainer.filters = [this.refractionFilter];
+    if (graphicsConfig.enableRefraction) {
+      this.refractionFilter = createWaterRefractionFilter();
+      if (this.refractionFilter) {
+        this.submergedContainer.filters = [this.refractionFilter];
+      }
     }
 
     this.app.stage.addChild(
@@ -209,6 +216,35 @@ export class PondEngine {
 
   setTimeScale(scale: number): void {
     this.timeScale = scale;
+  }
+
+  applyGraphicsPreset(preset: QualityPreset): void {
+    const prevRenderer = graphicsConfig.koiRenderer;
+    setGraphicsPreset(preset);
+
+    if (!this.initialized) return;
+
+    // Live-toggle refraction filter on submerged container
+    if (graphicsConfig.enableRefraction) {
+      if (!this.refractionFilter) {
+        this.refractionFilter = createWaterRefractionFilter();
+      }
+      if (this.refractionFilter) {
+        this.submergedContainer.filters = [this.refractionFilter];
+        updateWaterRefractionFilter(
+          this.refractionFilter,
+          this.elapsedTime,
+          graphicsConfig.refractionPx,
+        );
+      }
+    } else {
+      this.submergedContainer.filters = [];
+    }
+
+    // Rebuild koi entities seamlessly only when mesh <-> graphics renderer changed
+    if (prevRenderer !== graphicsConfig.koiRenderer) {
+      this.koiManager.rebuildAll();
+    }
   }
 
   getTimeOfDay(): TimeOfDay {
