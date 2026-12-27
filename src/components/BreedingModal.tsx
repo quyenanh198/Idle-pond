@@ -94,44 +94,56 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
         ) : (
           <div className="mt-4 space-y-4 overflow-y-auto pond-scroll pr-1">
             {/* Parent slots */}
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3">
-              {(['A', 'B'] as const).map((slot, idx) => {
-                const parent = slot === 'A' ? parentA : parentB;
-                const isPicking = pickingSlot === slot;
-                return (
-                  <div key={slot} className={idx === 1 ? 'contents' : ''}>
-                    {idx === 1 && (
-                      <div className="flex flex-col items-center text-rose-200/90">
-                        <Sparkles className="w-4 h-4" />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setPickingSlot(isPicking ? null : slot)}
-                      className={`flex flex-col items-center rounded-2xl border p-3 transition cursor-pointer ${
-                        isPicking
-                          ? 'bg-rose-300/20 border-rose-200/50'
-                          : 'bg-white/5 border-white/10 hover:bg-white/10'
-                      }`}
-                    >
-                      <span className="text-[11px] text-stone-300 mb-1">
-                        {slot === 'A' ? 'Cá Bố / Mẹ 1' : 'Cá Bố / Mẹ 2'}
-                      </span>
-                      {parent && (
-                        <>
-                          <KoiSwatch genome={parent.genome} className="w-16 h-8" />
-                          <span className="text-sm font-semibold mt-1 truncate max-w-full">
-                            {parent.name}
-                          </span>
-                          <span className="text-[11px] text-stone-300/80">
-                            {KOI_BREEDS[parent.genome.patternType].label}
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
+            <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2 sm:gap-3">
+              {parentA && (
+                <button
+                  type="button"
+                  onClick={() => setPickingSlot(pickingSlot === 'A' ? null : 'A')}
+                  className={`flex flex-col items-center justify-center rounded-2xl border p-3 transition cursor-pointer min-w-0 ${
+                    pickingSlot === 'A'
+                      ? 'bg-rose-300/20 border-rose-200/50'
+                      : 'bg-white/5 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  <span className="text-[11px] text-stone-300 mb-1">
+                    Cá Bố / Mẹ 1
+                  </span>
+                  <KoiSwatch genome={parentA.genome} className="w-16 h-8" />
+                  <span className="text-sm font-semibold mt-1 truncate max-w-full">
+                    {parentA.name}
+                  </span>
+                  <span className="text-[11px] text-stone-300/80">
+                    {KOI_BREEDS[parentA.genome.patternType].label}
+                  </span>
+                </button>
+              )}
+
+              <div className="flex items-center justify-center text-rose-200/90 px-1">
+                <Sparkles className="w-4 h-4" />
+              </div>
+
+              {parentB && (
+                <button
+                  type="button"
+                  onClick={() => setPickingSlot(pickingSlot === 'B' ? null : 'B')}
+                  className={`flex flex-col items-center justify-center rounded-2xl border p-3 transition cursor-pointer min-w-0 ${
+                    pickingSlot === 'B'
+                      ? 'bg-rose-300/20 border-rose-200/50'
+                      : 'bg-white/5 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  <span className="text-[11px] text-stone-300 mb-1">
+                    Cá Bố / Mẹ 2
+                  </span>
+                  <KoiSwatch genome={parentB.genome} className="w-16 h-8" />
+                  <span className="text-sm font-semibold mt-1 truncate max-w-full">
+                    {parentB.name}
+                  </span>
+                  <span className="text-[11px] text-stone-300/80">
+                    {KOI_BREEDS[parentB.genome.patternType].label}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Inline parent picker */}

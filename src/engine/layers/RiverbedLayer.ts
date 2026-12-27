@@ -382,27 +382,30 @@ export class RiverbedLayer {
         ctx.stroke();
       }
 
-      // Rich velvety moss cushions clinging to rock edges
+      // Rich textured velvet moss cushions clinging naturally along rock ridges
       if (b.mossTop) {
-        for (let m = 0; m < 10; m++) {
-          const mx = (rng() - 0.5) * rx * 1.35;
-          const my = (rng() - 0.55) * ry * 1.15;
-          const mr = (8 + rng() * 20) * scale;
-          const mGrad = ctx.createRadialGradient(
-            mx - mr * 0.25,
-            my - mr * 0.25,
-            mr * 0.1,
-            mx,
-            my,
-            mr,
-          );
-          mGrad.addColorStop(0, 'rgba(136, 174, 78, 0.88)');
-          mGrad.addColorStop(0.55, 'rgba(84, 126, 52, 0.78)');
-          mGrad.addColorStop(1, 'rgba(46, 78, 34, 0)');
-          ctx.fillStyle = mGrad;
-          ctx.beginPath();
-          ctx.arc(mx, my, mr, 0, Math.PI * 2);
-          ctx.fill();
+        const mossPads = 4 + Math.floor(rng() * 3);
+        for (let m = 0; m < mossPads; m++) {
+          const cxM = (rng() - 0.5) * rx * 1.1;
+          const cyM = -ry * 0.25 + (rng() - 0.5) * ry * 0.65;
+          const tufts = 16 + Math.floor(rng() * 14);
+          for (let t = 0; t < tufts; t++) {
+            const ta = rng() * Math.PI * 2;
+            const td = Math.pow(rng(), 0.7) * (16 + rng() * 18) * scale;
+            const tx = cxM + Math.cos(ta) * td;
+            const ty = cyM + Math.sin(ta) * td * 0.72;
+            const tr = (2.2 + rng() * 4.5) * scale;
+            const shade = rng();
+            ctx.fillStyle =
+              shade < 0.3
+                ? 'rgba(44, 74, 30, 0.85)'
+                : shade < 0.72
+                  ? 'rgba(78, 118, 46, 0.82)'
+                  : 'rgba(132, 168, 72, 0.84)';
+            ctx.beginPath();
+            ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
       ctx.restore();

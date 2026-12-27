@@ -14,31 +14,31 @@ interface LightingPreset {
 const PRESETS: Record<TimeOfDay, LightingPreset> = {
   morning: {
     tintColor: 0xffe9c7,
-    tintAlpha: 0.1,
-    sunbeamAlpha: 0.14,
+    tintAlpha: 0.08,
+    sunbeamAlpha: 0.16,
     sunbeamColor: 0xfff3d4,
     lanternAlpha: 0,
-    vignetteAlpha: 0.2,
+    vignetteAlpha: 0.18,
   },
   noon: {
     tintColor: 0xffffff,
     tintAlpha: 0.0,
-    sunbeamAlpha: 0.08,
+    sunbeamAlpha: 0.12,
     sunbeamColor: 0xe6fff8,
     lanternAlpha: 0,
-    vignetteAlpha: 0.16,
+    vignetteAlpha: 0.15,
   },
   sunset: {
     tintColor: 0xe87b4a,
-    tintAlpha: 0.22,
-    sunbeamAlpha: 0.18,
+    tintAlpha: 0.2,
+    sunbeamAlpha: 0.2,
     sunbeamColor: 0xffba78,
     lanternAlpha: 0.35,
-    vignetteAlpha: 0.28,
+    vignetteAlpha: 0.26,
   },
   night: {
     tintColor: 0x0b1f3b,
-    tintAlpha: 0.48,
+    tintAlpha: 0.46,
     sunbeamAlpha: 0,
     sunbeamColor: 0x6ea8e8,
     lanternAlpha: 0.92,
@@ -55,14 +55,17 @@ interface LanternGlow {
 
 /**
  * Layer 7 — Atmospheric Lighting & Post-FX.
- * Smoothly blends time-of-day grading, sunbeams, night lantern reflections, and vignette.
+ * Uses soft feathered radial sunlight glows (zero hard diagonal polygon stripes),
+ * smooth time-of-day grading, warm night lantern reflections, and gentle vignette.
  */
 export class LightingLayer {
   readonly container = new Container();
   private tintRect = new Graphics();
-  private sunbeams = new Graphics();
+  private sunGlowA: Sprite;
+  private sunGlowB: Sprite;
   private vignetteSprite: Sprite;
   private vignetteTexture: Texture | null = null;
+  private sunGlowTexture: Texture;
   private lanternTexture: Texture;
   private lanterns: LanternGlow[] = [];
 
@@ -81,10 +84,23 @@ export class LightingLayer {
   constructor() {
     this.container.label = 'lighting-layer';
     this.vignetteSprite = new Sprite(Texture.EMPTY);
+    this.sunGlowTexture = this.createSoftSunGlowTexture();
     this.lanternTexture = this.createLanternGlowTexture();
-    this.sunbeams.blendMode = 'screen';
 
-    this.container.addChild(this.tintRect, this.sunbeams, this.vignetteSprite);
+    this.sunGlowA = new Sprite(this.sunGlowTexture);
+    this.sunGlowA.anchor.set(0.5);
+    this.sunGlowA.blendMode = 'screen';
+
+    this.sunGlowB = new Sprite(this.sunGlowTexture);
+    this.sunGlowB.anchor.set(0.5);
+    this.sunGlowB.blendMode = 'screen';
+
+    this.container.addChild(
+      this.tintRect,
+      this.sunGlowA,
+      this.sunGlowB,
+      this.vignetteSprite,
+    );
 
     const spots = [
       { nx: 0.08, ny: 0.15 },
@@ -105,6 +121,24 @@ export class LightingLayer {
         sprite,
       });
     }
+  }
+
+  private createSoftSunGlowTexture(): Texture {
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const g = ctx.createRadialGradient(size / 2, size / 2, 12, size / 2, size / 2, size / 2);
+      g.addColorStop(0, 'rgba(255, 255, 240, 0.55)');
+      g.addColorStop(0.35, 'rgba(220, 252, 242, 0.22)');
+      g.addColorStop(0.7, 'rgba(180, 238, 228, 0.06)');
+      g.addColorStop(1, 'rgba(180, 238, 228, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+    }
+    return Texture.from(canvas);
   }
 
   private createLanternGlowTexture(): Texture {
@@ -138,10 +172,10 @@ export class LightingLayer {
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      const g = ctx.createRadialGradient(256, 256, 120, 256, 256, 360);
+      const g = ctx.createRadialGradient(256, 256, 130, 256, 256, 360);
       g.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      g.addColorStop(0.68, 'rgba(4, 14, 18, 0.25)');
-      g.addColorStop(1, 'rgba(3, 10, 14, 0.85)');
+      g.addColorStop(0.72, 'rgba(4, 14, 18, 0.2)');
+      g.addColorStop(1, 'rgba(3, 10, 14, 0.78)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 512, 512);
     }
@@ -152,6 +186,10 @@ export class LightingLayer {
     this.vignetteTexture = tex;
     this.vignetteSprite.width = this.width;
     this.vignetteSprite.height = this.height;
+
+    const glowScale = Math.max(this.width, this.height) / 420;
+    this.sunGlowA.scale.set(glowScale * 1.15, glowScale * 0.95);
+    this.sunGlowB.scale.set(glowScale * 1.0, glowScale * 0.85);
 
     for (const l of this.lanterns) {
       l.sprite.position.set(l.nx * this.width, l.ny * this.height);
@@ -177,22 +215,16 @@ export class LightingLayer {
         .fill({ color: this.curTintColor, alpha: this.curTintAlpha });
     }
 
-    // 2. Soft diagonal sunbeams
-    this.sunbeams.clear();
-    if (this.curSunbeamAlpha > 0.005) {
-      for (let i = 0; i < 3; i++) {
-        const sway = Math.sin(this.elapsed * 0.25 + i * 2.1) * 45;
-        const x0 = this.width * (0.18 + i * 0.28) + sway;
-        const beamW = this.width * 0.14;
-        this.sunbeams
-          .moveTo(x0, 0)
-          .lineTo(x0 + beamW, 0)
-          .lineTo(x0 + beamW * 1.7 + 160, this.height)
-          .lineTo(x0 + 160, this.height)
-          .closePath()
-          .fill({ color: this.curSunbeamColor, alpha: this.curSunbeamAlpha * (0.6 + i * 0.18) });
-      }
-    }
+    // 2. Feathered sunlight glow over the two rocky shallow corners (zero hard edges)
+    const driftA = Math.sin(this.elapsed * 0.22) * 28;
+    const driftB = Math.cos(this.elapsed * 0.19) * 24;
+    this.sunGlowA.position.set(this.width * 0.9 + driftA, this.height * 0.12 - driftA * 0.4);
+    this.sunGlowA.tint = this.curSunbeamColor;
+    this.sunGlowA.alpha = this.curSunbeamAlpha;
+
+    this.sunGlowB.position.set(this.width * 0.1 + driftB, this.height * 0.88 + driftB * 0.35);
+    this.sunGlowB.tint = this.curSunbeamColor;
+    this.sunGlowB.alpha = this.curSunbeamAlpha * 0.88;
 
     // 3. Flickering warm lantern glow reflections on the pond corners at night/sunset
     for (const l of this.lanterns) {
@@ -211,6 +243,7 @@ export class LightingLayer {
 
   destroy(): void {
     this.vignetteTexture?.destroy(true);
+    this.sunGlowTexture.destroy(true);
     this.lanternTexture.destroy(true);
     this.container.destroy({ children: true });
   }

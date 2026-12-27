@@ -453,75 +453,83 @@ export class KoiEntity {
       0.48,
     );
 
-    // Sweeping forked veil tail (caudal fin)
+    // Sweeping rounded butterfly veil tail (caudal fin)
     const tailBase = this.spine[NUM_SEGMENTS - 1];
     const tailN = this.getSegmentNormal(NUM_SEGMENTS - 1);
-    const tailLen = this.maxHalfWidth * 2.55 * finScale;
-    const tailSpread = this.maxHalfWidth * 1.48 * finScale;
+    const tailLen = this.maxHalfWidth * 2.25 * finScale;
+    const tailSpread = this.maxHalfWidth * 1.24 * finScale;
     const tailWave =
-      Math.sin(this.swimPhase - NUM_SEGMENTS * 0.5) * this.maxHalfWidth * 0.66;
+      Math.sin(this.swimPhase - NUM_SEGMENTS * 0.52) * this.maxHalfWidth * 0.72;
 
     const tipX = tailBase.x - tailN.tx * tailLen + tailN.nx * tailWave;
     const tipY = tailBase.y - tailN.ty * tailLen + tailN.ny * tailWave;
-    const leftTipX = tipX + tailN.nx * tailSpread;
-    const leftTipY = tipY + tailN.ny * tailSpread;
-    const rightTipX = tipX - tailN.nx * tailSpread;
-    const rightTipY = tipY - tailN.ny * tailSpread;
+    const leftTipX = tipX + tailN.nx * tailSpread * 0.86;
+    const leftTipY = tipY + tailN.ny * tailSpread * 0.86;
+    const rightTipX = tipX - tailN.nx * tailSpread * 0.86;
+    const rightTipY = tipY - tailN.ny * tailSpread * 0.86;
     const notchX =
-      tailBase.x - tailN.tx * (tailLen * 0.56) + tailN.nx * tailWave * 0.58;
+      tailBase.x - tailN.tx * (tailLen * 0.52) + tailN.nx * tailWave * 0.45;
     const notchY =
-      tailBase.y - tailN.ty * (tailLen * 0.56) + tailN.ny * tailWave * 0.58;
+      tailBase.y - tailN.ty * (tailLen * 0.52) + tailN.ny * tailWave * 0.45;
 
     fins
-      .moveTo(tailBase.x + tailN.nx * 2.2, tailBase.y + tailN.ny * 2.2)
-      .quadraticCurveTo(
-        tailBase.x - tailN.tx * tailLen * 0.45 + tailN.nx * tailSpread * 0.72,
-        tailBase.y - tailN.ty * tailLen * 0.45 + tailN.ny * tailSpread * 0.72,
+      .moveTo(tailBase.x + tailN.nx * 2.0, tailBase.y + tailN.ny * 2.0)
+      .bezierCurveTo(
+        tailBase.x - tailN.tx * tailLen * 0.28 + tailN.nx * tailSpread * 0.65,
+        tailBase.y - tailN.ty * tailLen * 0.28 + tailN.ny * tailSpread * 0.65,
+        tailBase.x - tailN.tx * tailLen * 0.68 + tailN.nx * tailSpread * 1.05 + tailN.nx * tailWave * 0.55,
+        tailBase.y - tailN.ty * tailLen * 0.68 + tailN.ny * tailSpread * 1.05 + tailN.ny * tailWave * 0.55,
         leftTipX,
         leftTipY,
       )
-      .quadraticCurveTo(
-        notchX + tailN.nx * tailSpread * 0.22,
-        notchY + tailN.ny * tailSpread * 0.22,
+      .bezierCurveTo(
+        leftTipX - tailN.nx * tailSpread * 0.28 + tailN.tx * tailLen * 0.14,
+        leftTipY - tailN.ny * tailSpread * 0.28 + tailN.ty * tailLen * 0.14,
+        notchX + tailN.nx * tailSpread * 0.3 + tailN.tx * tailLen * 0.04,
+        notchY + tailN.ny * tailSpread * 0.3 + tailN.ty * tailLen * 0.04,
         notchX,
         notchY,
       )
-      .quadraticCurveTo(
-        notchX - tailN.nx * tailSpread * 0.22,
-        notchY - tailN.ny * tailSpread * 0.22,
+      .bezierCurveTo(
+        notchX - tailN.nx * tailSpread * 0.3 + tailN.tx * tailLen * 0.04,
+        notchY - tailN.ny * tailSpread * 0.3 + tailN.ty * tailLen * 0.04,
+        rightTipX + tailN.nx * tailSpread * 0.28 + tailN.tx * tailLen * 0.14,
+        rightTipY + tailN.ny * tailSpread * 0.28 + tailN.ty * tailLen * 0.14,
         rightTipX,
         rightTipY,
       )
-      .quadraticCurveTo(
-        tailBase.x - tailN.tx * tailLen * 0.45 - tailN.nx * tailSpread * 0.72,
-        tailBase.y - tailN.ty * tailLen * 0.45 - tailN.ny * tailSpread * 0.72,
-        tailBase.x - tailN.nx * 2.2,
-        tailBase.y - tailN.ny * 2.2,
+      .bezierCurveTo(
+        tailBase.x - tailN.tx * tailLen * 0.68 - tailN.nx * tailSpread * 1.05 + tailN.nx * tailWave * 0.55,
+        tailBase.y - tailN.ty * tailLen * 0.68 - tailN.ny * tailSpread * 1.05 + tailN.ny * tailWave * 0.55,
+        tailBase.x - tailN.tx * tailLen * 0.28 - tailN.nx * tailSpread * 0.65,
+        tailBase.y - tailN.ty * tailLen * 0.28 - tailN.ny * tailSpread * 0.65,
+        tailBase.x - tailN.nx * 2.0,
+        tailBase.y - tailN.ny * 2.0,
       )
       .closePath()
-      .fill({ color: finBaseColor, alpha: 0.62 });
+      .fill({ color: finBaseColor, alpha: 0.6 });
 
-    fins.stroke({ color: 0xffffff, alpha: 0.26, width: 0.85 });
+    fins.stroke({ color: 0xffffff, alpha: 0.24, width: 0.8 });
 
     // Silky pearlescent inner veil near tail base for luminous translucent depth
-    const innerLen = tailLen * 0.52;
-    const innerSpread = tailSpread * 0.58;
-    const innerTipX = tailBase.x - tailN.tx * innerLen + tailN.nx * tailWave * 0.48;
-    const innerTipY = tailBase.y - tailN.ty * innerLen + tailN.ny * tailWave * 0.48;
+    const innerLen = tailLen * 0.5;
+    const innerSpread = tailSpread * 0.55;
+    const innerTipX = tailBase.x - tailN.tx * innerLen + tailN.nx * tailWave * 0.45;
+    const innerTipY = tailBase.y - tailN.ty * innerLen + tailN.ny * tailWave * 0.45;
     fins
-      .moveTo(tailBase.x + tailN.nx * 1.8, tailBase.y + tailN.ny * 1.8)
+      .moveTo(tailBase.x + tailN.nx * 1.6, tailBase.y + tailN.ny * 1.6)
       .quadraticCurveTo(
         tailBase.x - tailN.tx * innerLen * 0.5 + tailN.nx * innerSpread * 0.72,
         tailBase.y - tailN.ty * innerLen * 0.5 + tailN.ny * innerSpread * 0.72,
-        innerTipX + tailN.nx * innerSpread * 0.55,
-        innerTipY + tailN.ny * innerSpread * 0.55,
+        innerTipX + tailN.nx * innerSpread * 0.5,
+        innerTipY + tailN.ny * innerSpread * 0.5,
       )
       .lineTo(innerTipX, innerTipY)
       .quadraticCurveTo(
         tailBase.x - tailN.tx * innerLen * 0.5 - tailN.nx * innerSpread * 0.72,
         tailBase.y - tailN.ty * innerLen * 0.5 - tailN.ny * innerSpread * 0.72,
-        tailBase.x - tailN.nx * 1.8,
-        tailBase.y - tailN.ny * 1.8,
+        tailBase.x - tailN.nx * 1.6,
+        tailBase.y - tailN.ny * 1.6,
       )
       .closePath()
       .fill({ color: 0xffffff, alpha: 0.2 });
@@ -529,12 +537,12 @@ export class KoiEntity {
     // Delicate radiating fin rays across the veil tail
     for (let r = -4; r <= 4; r++) {
       const f = Math.abs(r) / 4;
-      const targetX = lerp(notchX, r < 0 ? rightTipX : leftTipX, f * 0.96);
-      const targetY = lerp(notchY, r < 0 ? rightTipY : leftTipY, f * 0.96);
+      const targetX = lerp(notchX, r < 0 ? rightTipX : leftTipX, f * 0.94);
+      const targetY = lerp(notchY, r < 0 ? rightTipY : leftTipY, f * 0.94);
       fins
         .moveTo(tailBase.x, tailBase.y)
         .lineTo(targetX, targetY)
-        .stroke({ color: 0xffffff, alpha: 0.26, width: 0.78 });
+        .stroke({ color: 0xffffff, alpha: 0.22, width: 0.72 });
     }
 
     // 3. Main koi body: deforming high-res cached Mesh (G2) or Graphics fallback

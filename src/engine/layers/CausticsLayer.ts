@@ -66,38 +66,40 @@ float voronoiCaustic(vec2 uv, float t) {
     }
   }
   float edge = sqrt(m2) - sqrt(m1);
-  return pow(clamp(1.0 - edge * 2.55, 0.0, 1.0), 3.1);
+  return pow(clamp(1.0 - edge * 3.1, 0.0, 1.0), 2.4);
 }
 
 void main(void) {
   vec2 aspect = vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
   vec2 uv = vTextureCoord * aspect;
 
-  // Multi-layered current drift for hypnotic shimmering caustics
-  vec2 driftA = uv * 5.6 + vec2(uTime * 0.16, -uTime * 0.1);
-  driftA += 0.2 * vec2(sin(uv.y * 5.5 + uTime * 0.72), cos(uv.x * 5.2 - uTime * 0.58));
+  // Finer, organically warped double-layer caustic filaments
+  vec2 warp = vec2(
+    sin(uv.y * 9.5 + uTime * 0.65) + cos(uv.x * 7.2 - uTime * 0.52),
+    cos(uv.x * 8.8 - uTime * 0.58) + sin(uv.y * 6.9 + uTime * 0.49)
+  ) * 0.22;
 
-  vec2 driftB = uv * 8.4 + vec2(-uTime * 0.12, uTime * 0.14);
-  driftB += 0.16 * vec2(cos(uv.y * 7.8 - uTime * 0.52), sin(uv.x * 7.2 + uTime * 0.64));
+  vec2 driftA = uv * 9.5 + warp + vec2(uTime * 0.14, -uTime * 0.08);
+  vec2 driftB = uv * 13.8 - warp * 0.85 + vec2(-uTime * 0.11, uTime * 0.12);
 
-  float c1 = voronoiCaustic(driftA, uTime * 0.65);
-  float c2 = voronoiCaustic(driftB, uTime * 0.54 + 1.9);
-  float caustic = clamp(c1 * 0.78 + c2 * 0.58, 0.0, 1.0);
+  float c1 = voronoiCaustic(driftA, uTime * 0.68);
+  float c2 = voronoiCaustic(driftB, uTime * 0.56 + 1.9);
+  float caustic = clamp(c1 * 0.65 + c2 * 0.52, 0.0, 1.0);
 
-  // Stronger sunlit turquoise-gold caustics in top-right and bottom-left shallows
-  // Spec-compliant GLSL smoothstep (edge0 < edge1) to avoid undefined behavior across GPUs
-  float dTR = length((vTextureCoord - vec2(0.9, 0.12)) * vec2(1.0, 1.25));
-  float dBL = length((vTextureCoord - vec2(0.11, 0.88)) * vec2(1.0, 1.25));
-  float maskTR = 1.0 - smoothstep(0.06, 0.56, dTR);
-  float maskBL = 1.0 - smoothstep(0.05, 0.52, dBL);
-  float shallowBoost = clamp(maskTR * 1.25 + maskBL * 1.25, 0.0, 1.35);
+  // Tightly hug the sunlit top-right and bottom-left rocky shallows
+  // Spec-compliant GLSL smoothstep (edge0 < edge1)
+  float dTR = length((vTextureCoord - vec2(0.92, 0.1)) * vec2(1.0, 1.3));
+  float dBL = length((vTextureCoord - vec2(0.09, 0.9)) * vec2(1.0, 1.3));
+  float maskTR = 1.0 - smoothstep(0.05, 0.42, dTR);
+  float maskBL = 1.0 - smoothstep(0.05, 0.4, dBL);
+  float shallowBoost = clamp(maskTR * 1.15 + maskBL * 1.15, 0.0, 1.1);
 
-  // Keep deep center calm so koi colors pop vividly
-  float strength = mix(0.09, 1.08, clamp(shallowBoost, 0.0, 1.0));
-  vec3 tint = mix(uColor, uShallowColor, clamp(shallowBoost * 0.85, 0.0, 1.0));
+  // Keep deep center very serene so koi colors pop vividly
+  float strength = mix(0.03, 0.92, shallowBoost);
+  vec3 tint = mix(uColor, uShallowColor, shallowBoost * 0.85);
 
   float light = caustic * strength * uIntensity;
-  finalColor = vec4(tint * light, light * 0.92);
+  finalColor = vec4(tint * light, light * 0.82);
 }
 `;
 
@@ -109,24 +111,24 @@ interface CausticsPreset {
 
 const TIME_PRESETS: Record<TimeOfDay, CausticsPreset> = {
   morning: {
-    color: [0.65, 0.96, 0.9],
+    color: [0.62, 0.94, 0.88],
     shallowColor: [1.0, 0.96, 0.78],
-    intensity: 0.55,
+    intensity: 0.34,
   },
   noon: {
-    color: [0.58, 0.98, 0.96],
-    shallowColor: [0.96, 1.0, 0.8],
-    intensity: 0.68,
+    color: [0.55, 0.96, 0.92],
+    shallowColor: [0.96, 1.0, 0.82],
+    intensity: 0.4,
   },
   sunset: {
     color: [0.95, 0.72, 0.52],
     shallowColor: [1.0, 0.86, 0.58],
-    intensity: 0.56,
+    intensity: 0.36,
   },
   night: {
     color: [0.28, 0.62, 0.85],
     shallowColor: [0.52, 0.84, 0.96],
-    intensity: 0.28,
+    intensity: 0.16,
   },
 };
 
