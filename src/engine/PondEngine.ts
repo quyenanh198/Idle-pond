@@ -77,6 +77,8 @@ export class PondEngine {
 
   readonly koiManager: KoiManager;
   readonly lotusLayer: LotusLayer;
+  private artLoaded = false;
+  private earlyCounts: PondDecorCounts | null = null;
   readonly turtleManager: TurtleManager;
   readonly frogManager: FrogManager;
   readonly butterflyManager: ButterflyManager;
@@ -160,6 +162,7 @@ export class PondEngine {
       this.app.destroy(true, { children: true });
       return;
     }
+    this.artLoaded = true;
     if (atlasLoaded) {
       clearKoiBodyTextureCache();
       this.lotusLayer.rebuildForAtlas();
@@ -204,12 +207,14 @@ export class PondEngine {
     this.lightingLayerObj.resize(this.width, this.height);
 
     this.koiManager.syncRecords(createStarterKoiList());
-    this.setDecorCounts({
-      lotusCount: 12,
-      turtleCount: 2,
-      frogCount: 2,
-      butterflyCount: 3,
-    });
+    this.setDecorCounts(
+      this.earlyCounts ?? {
+        lotusCount: 12,
+        turtleCount: 2,
+        frogCount: 2,
+        butterflyCount: 3,
+      },
+    );
 
     // Subtle welcome ripples on load
     this.waterSurfaceLayerObj.spawnRipple(this.width * 0.48, this.height * 0.5, 1.1);
@@ -354,6 +359,11 @@ export class PondEngine {
   }
 
   setDecorCounts(counts: PondDecorCounts): void {
+    // Animals made before their paintings arrive would keep the plain fallback drawing.
+    if (!this.artLoaded) {
+      this.earlyCounts = counts;
+      return;
+    }
     this.lotusLayer.setCount(counts.lotusCount);
     this.turtleManager.setCount(counts.turtleCount);
     this.frogManager.setCount(counts.frogCount, this.lotusLayer.getPadAnchors());
