@@ -50,7 +50,7 @@ export interface MaskFrameEntry {
   usage: 'pigment' | 'sheen';
 }
 
-const BASE_PATH = '/art/zen-garden';
+const BASE_PATH = `${import.meta.env.BASE_URL}art/zen-garden`;
 
 const GAMEPLAY_SHEETS = new Set([
   'rock.webp',

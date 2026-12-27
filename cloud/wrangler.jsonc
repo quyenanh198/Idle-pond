@@ -1,0 +1,14 @@
+// The pond at chat.lazybutts.com/pond/. Deploy: npm run deploy:cloud
+{
+  "name": "pond",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // More specific than the Chat Worker's route on the same host, so it wins.
+  "routes": [{ "pattern": "chat.lazybutts.com/pond*", "zone_name": "lazybutts.com" }],
+  "assets": { "directory": "dist", "run_worker_first": ["/pond/api/*"] },
+  "services": [{ "binding": "CHAT", "service": "chat" }],
+  "durable_objects": { "bindings": [{ "name": "PONDS", "class_name": "PondSave" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PondSave"] }]
+}
