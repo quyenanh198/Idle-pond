@@ -1,0 +1,232 @@
+import { Application, Container } from 'pixi.js';
+import { RiverbedLayer } from './layers/RiverbedLayer';
+import { CausticsLayer } from './layers/CausticsLayer';
+import { WaterSurfaceLayer } from './layers/WaterSurfaceLayer';
+import type { ActiveTool, TimeOfDay, WeatherMode } from './types';
+
+/**
+ * Core PixiJS v8 Pond Engine.
+ * Owns the 8-layer rendering pipeline and runs completely outside React's render loop.
+ */
+export class PondEngine {
+  readonly app = new Application();
+
+  // 8 ordered rendering layers (bottom -> top)
+  readonly riverbedLayerObj = new RiverbedLayer();
+  readonly causticsLayerObj = new CausticsLayer();
+  readonly shadowLayer = new Container();
+  readonly underwaterLayer = new Container();
+  readonly waterSurfaceLayerObj = new WaterSurfaceLayer();
+  readonly floatingLayer = new Container();
+  readonly airborneLayer = new Container();
+  readonly lightingLayer = new Container();
+
+  private width = window.innerWidth;
+  private height = window.innerHeight;
+  private initialized = false;
+  private destroyed = false;
+
+  private activeTool: ActiveTool = 'ripple';
+  private timeOfDay: TimeOfDay = 'noon';
+  private weather: WeatherMode = 'clear';
+  private timeScale = 1;
+
+  private isPointerDown = false;
+  private lastDragRippleAt = 0;
+  private ambientRippleTimer = 1.6;
+
+  private hostEl: HTMLElement | null = null;
+  private handleResizeBound: () => void;
+  private handlePointerDownBound: (e: PointerEvent) => void;
+  private handlePointerMoveBound: (e: PointerEvent) => void;
+  private handlePointerUpBound: () => void;
+
+  constructor() {
+    this.shadowLayer.label = 'shadow-layer';
+    this.underwaterLayer.label = 'underwater-layer';
+    this.floatingLayer.label = 'floating-layer';
+    this.airborneLayer.label = 'airborne-layer';
+    this.lightingLayer.label = 'lighting-layer';
+
+    this.handleResizeBound = this.handleResize.bind(this);
+    this.handlePointerDownBound = this.onPointerDown.bind(this);
+    this.handlePointerMoveBound = this.onPointerMove.bind(this);
+    this.handlePointerUpBound = this.onPointerUp.bind(this);
+  }
+
+  async init(container: HTMLElement): Promise<void> {
+    this.hostEl = container;
+    await this.app.init({
+      resizeTo: window,
+      antialias: true,
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      autoDensity: true,
+      backgroundColor: 0x0b2b34,
+      preserveDrawingBuffer: true,
+    });
+
+    if (this.destroyed) {
+      this.app.destroy(true, { children: true });
+      return;
+    }
+
+    this.app.canvas.style.display = 'block';
+    this.app.canvas.style.width = '100%';
+    this.app.canvas.style.height = '100%';
+    container.appendChild(this.app.canvas);
+
+    this.app.stage.addChild(
+      this.riverbedLayerObj.container,
+      this.causticsLayerObj.container,
+      this.shadowLayer,
+      this.underwaterLayer,
+      this.waterSurfaceLayerObj.container,
+      this.floatingLayer,
+      this.airborneLayer,
+      this.lightingLayer,
+    );
+
+    this.width = this.app.screen.width;
+    this.height = this.app.screen.height;
+    this.riverbedLayerObj.resize(this.width, this.height);
+    this.causticsLayerObj.resize(this.width, this.height);
+    this.waterSurfaceLayerObj.resize(this.width, this.height);
+
+    // Subtle welcome ripples on load
+    this.waterSurfaceLayerObj.spawnRipple(this.width * 0.48, this.height * 0.5, 1.1);
+    this.waterSurfaceLayerObj.spawnRipple(this.width * 0.62, this.height * 0.42, 0.75);
+
+    this.app.canvas.addEventListener('pointerdown', this.handlePointerDownBound);
+    this.app.canvas.addEventListener('pointermove', this.handlePointerMoveBound);
+    window.addEventListener('pointerup', this.handlePointerUpBound);
+    window.addEventListener('pointercancel', this.handlePointerUpBound);
+    window.addEventListener('resize', this.handleResizeBound);
+
+    this.app.ticker.add(this.update, this);
+    this.initialized = true;
+  }
+
+  setActiveTool(tool: ActiveTool): void {
+    this.activeTool = tool;
+  }
+
+  setTimeOfDay(timeOfDay: TimeOfDay): void {
+    this.timeOfDay = timeOfDay;
+    this.causticsLayerObj.setTimeOfDay(timeOfDay);
+    this.waterSurfaceLayerObj.setTimeOfDay(timeOfDay);
+  }
+
+  setWeather(weather: WeatherMode): void {
+    this.weather = weather;
+  }
+
+  setTimeScale(scale: number): void {
+    this.timeScale = scale;
+  }
+
+  getTimeOfDay(): TimeOfDay {
+    return this.timeOfDay;
+  }
+
+  getWeather(): WeatherMode {
+    return this.weather;
+  }
+
+  getCanvas(): HTMLCanvasElement | null {
+    return this.initialized ? this.app.canvas : null;
+  }
+
+  spawnRipple(x: number, y: number, strength = 1, tint?: number): void {
+    this.waterSurfaceLayerObj.spawnRipple(x, y, strength, tint);
+  }
+
+  private getCanvasPoint(e: PointerEvent): { x: number; y: number } {
+    const rect = this.app.canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
+  }
+
+  private onPointerDown(e: PointerEvent): void {
+    this.isPointerDown = true;
+    const { x, y } = this.getCanvasPoint(e);
+    if (this.activeTool === 'ripple') {
+      this.spawnRipple(x, y, 1.15);
+    }
+    this.lastDragRippleAt = performance.now();
+  }
+
+  private onPointerMove(e: PointerEvent): void {
+    if (!this.isPointerDown) return;
+    const now = performance.now();
+    if (now - this.lastDragRippleAt < 85) return;
+    this.lastDragRippleAt = now;
+
+    const { x, y } = this.getCanvasPoint(e);
+    if (this.activeTool === 'ripple') {
+      this.spawnRipple(x, y, 0.65);
+    }
+  }
+
+  private onPointerUp(): void {
+    this.isPointerDown = false;
+  }
+
+  private handleResize(): void {
+    if (!this.initialized || this.destroyed) return;
+    this.width = this.app.screen.width;
+    this.height = this.app.screen.height;
+    this.riverbedLayerObj.resize(this.width, this.height);
+    this.causticsLayerObj.resize(this.width, this.height);
+    this.waterSurfaceLayerObj.resize(this.width, this.height);
+  }
+
+  private update(): void {
+    const rawDt = Math.min(0.05, this.app.ticker.deltaMS / 1000);
+    const dt = rawDt * this.timeScale;
+
+    if (dt > 0) {
+      this.causticsLayerObj.update(dt);
+      this.waterSurfaceLayerObj.update(dt);
+
+      // Gentle occasional ambient breeze ripples
+      this.ambientRippleTimer -= dt;
+      if (this.ambientRippleTimer <= 0) {
+        this.ambientRippleTimer = 1.8 + Math.random() * 2.6;
+        this.spawnRipple(
+          this.width * (0.15 + Math.random() * 0.7),
+          this.height * (0.15 + Math.random() * 0.7),
+          0.35 + Math.random() * 0.3,
+        );
+      }
+    }
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    if (this.initialized) {
+      this.app.ticker.remove(this.update, this);
+      this.app.canvas.removeEventListener(
+        'pointerdown',
+        this.handlePointerDownBound,
+      );
+      this.app.canvas.removeEventListener(
+        'pointermove',
+        this.handlePointerMoveBound,
+      );
+      window.removeEventListener('pointerup', this.handlePointerUpBound);
+      window.removeEventListener('pointercancel', this.handlePointerUpBound);
+      window.removeEventListener('resize', this.handleResizeBound);
+
+      this.riverbedLayerObj.destroy();
+      this.causticsLayerObj.destroy();
+      this.waterSurfaceLayerObj.destroy();
+      if (this.hostEl && this.app.canvas.parentElement === this.hostEl) {
+        this.hostEl.removeChild(this.app.canvas);
+      }
+      this.app.destroy(true, { children: true });
+    }
+    this.initialized = false;
+  }
+}
