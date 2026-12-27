@@ -85,16 +85,15 @@ void main(void) {
   float caustic = clamp(c1 * 0.78 + c2 * 0.58, 0.0, 1.0);
 
   // Stronger sunlit turquoise-gold caustics in top-right and bottom-left shallows
+  // Spec-compliant GLSL smoothstep (edge0 < edge1) to avoid undefined behavior across GPUs
   float dTR = length((vTextureCoord - vec2(0.9, 0.12)) * vec2(1.0, 1.25));
   float dBL = length((vTextureCoord - vec2(0.11, 0.88)) * vec2(1.0, 1.25));
-  float shallowBoost = clamp(
-    smoothstep(0.56, 0.06, dTR) * 1.25 + smoothstep(0.52, 0.05, dBL) * 1.25,
-    0.0,
-    1.35
-  );
+  float maskTR = 1.0 - smoothstep(0.06, 0.56, dTR);
+  float maskBL = 1.0 - smoothstep(0.05, 0.52, dBL);
+  float shallowBoost = clamp(maskTR * 1.25 + maskBL * 1.25, 0.0, 1.35);
 
-  // Keep deep center calmer so koi colors pop vividly
-  float strength = mix(0.14, 1.12, clamp(shallowBoost, 0.0, 1.0));
+  // Keep deep center calm so koi colors pop vividly
+  float strength = mix(0.09, 1.08, clamp(shallowBoost, 0.0, 1.0));
   vec3 tint = mix(uColor, uShallowColor, clamp(shallowBoost * 0.85, 0.0, 1.0));
 
   float light = caustic * strength * uIntensity;

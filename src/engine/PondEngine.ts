@@ -325,7 +325,7 @@ export class PondEngine {
 
     if (dt > 0) {
       this.elapsedTime += dt;
-      updateWaterRefractionFilter(this.refractionFilter, this.elapsedTime, 0.0019);
+      updateWaterRefractionFilter(this.refractionFilter, this.elapsedTime);
 
       const foodTargets = this.foodManager.getTargets();
 

@@ -1,4 +1,5 @@
 import { Filter, GlProgram } from 'pixi.js';
+import { graphicsConfig } from '../config/graphicsConfig';
 
 const REFRACTION_VERTEX = `
 in vec2 aPosition;
@@ -33,13 +34,13 @@ out vec4 finalColor;
 
 uniform sampler2D uTexture;
 uniform float uTime;
-uniform float uStrength;
+uniform float uPixelAmplitude;
 uniform vec4 uInputSize;
 
 void main(void) {
-  // Subtle flowing water current wave distortion (làn nước lăn tăn)
   vec2 uv = vTextureCoord;
-  float aspect = uInputSize.x / max(uInputSize.y, 1.0);
+  vec2 safeSize = max(uInputSize.xy, vec2(1.0));
+  float aspect = safeSize.x / safeSize.y;
   vec2 p = vec2(uv.x * aspect, uv.y);
 
   float waveX =
@@ -52,14 +53,16 @@ void main(void) {
     sin(p.x * 27.0 + p.y * 13.0 + uTime * 1.85) * 0.32 +
     sin(p.y * 18.0 - uTime * 1.05) * 0.16;
 
-  vec2 offset = vec2(waveX, waveY) * uStrength;
+  // Convert pixel amplitude into UV units for consistent strength across 1x/2x DPR
+  vec2 uvAmp = vec2(uPixelAmplitude) / safeSize;
+  vec2 offset = vec2(waveX, waveY) * uvAmp;
   vec2 sampleUv = clamp(uv + offset, vec2(0.001), vec2(0.999));
 
   vec4 color = texture(uTexture, sampleUv);
 
   // Faint moving specular current shimmer across the water plane
   float crest = sin(p.x * 12.0 + p.y * 9.0 - uTime * 1.25 + waveX * 1.4);
-  float shimmer = smoothstep(0.76, 1.0, crest) * 0.028;
+  float shimmer = smoothstep(0.76, 1.0, crest) * 0.025;
   color.rgb += vec3(0.42, 0.88, 0.85) * shimmer;
 
   finalColor = color;
@@ -68,7 +71,7 @@ void main(void) {
 
 /**
  * Custom PixiJS v8 GLSL filter that creates a gentle, continuous
- * living water-current refraction (làn nước gợn lăn tăn) across the pond.
+ * living water-current refraction (làn nước gợn lăn tăn) in pixel units.
  */
 export function createWaterRefractionFilter(): Filter | null {
   try {
@@ -82,7 +85,7 @@ export function createWaterRefractionFilter(): Filter | null {
       resources: {
         waterUniforms: {
           uTime: { value: 0, type: 'f32' },
-          uStrength: { value: 0.0019, type: 'f32' },
+          uPixelAmplitude: { value: graphicsConfig.refractionPx, type: 'f32' },
         },
       },
     });
@@ -94,10 +97,10 @@ export function createWaterRefractionFilter(): Filter | null {
 export function updateWaterRefractionFilter(
   filter: Filter | null,
   elapsed: number,
-  strength = 0.0019,
+  pixelAmplitude = graphicsConfig.refractionPx,
 ): void {
   if (!filter) return;
   const u = filter.resources.waterUniforms.uniforms;
   u.uTime = elapsed;
-  u.uStrength = strength;
+  u.uPixelAmplitude = pixelAmplitude;
 }
