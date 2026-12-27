@@ -1,7 +1,8 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import type { KoiGenome, KoiRecord } from '../types';
 import { angleDiff, clamp, createRng, lerp, lerpColor } from '../utils/random';
 import { graphicsConfig } from '../config/graphicsConfig';
+import { zenGardenAtlas, type AtlasFrameEntry } from '../assets/ZenGardenAtlas';
 import {
   KOI_NUM_SEGMENTS,
   KOI_SNOUT_UV_PAD,
@@ -26,11 +27,11 @@ const NUM_SEGMENTS = KOI_NUM_SEGMENTS;
 const WIDTH_PROFILE = KOI_WIDTH_PROFILE;
 
 /**
- * Upgraded procedural KoiEntity matching reference art:
+ * Upgraded KoiEntity using ChatGPT's Zen Garden 1.0 `fins.webp` (ART-06) + `masks.png` (ART-05)
+ * when loaded, with seamless procedural Graphics & butterfly veil fin fallbacks:
  * - 14-segment graceful kinematic spine
  * - Optional cached genome-texture deforming Mesh body (G2) with seamless Graphics fallback
- * - Long sweeping translucent butterfly/veil pectoral, pelvic & caudal fins
- *   with delicate radiating fin rays
+ * - Flowing translucent butterfly/veil pectoral & caudal fins
  * - Periodic wake emission hook for trailing silvery swimming arcs
  */
 export class KoiEntity {
@@ -38,6 +39,12 @@ export class KoiEntity {
   readonly shadowGraphics = new Graphics();
   readonly container = new Container();
   private finsGraphics = new Graphics();
+  private finsSpriteGroup = new Container();
+  private tailSprite: Sprite | null = null;
+  private pecLeftSprite: Sprite | null = null;
+  private pecRightSprite: Sprite | null = null;
+  private tailFrame: AtlasFrameEntry | null = null;
+  private pecFrame: AtlasFrameEntry | null = null;
   private bodyGraphics = new Graphics();
   private highlightGraphics = new Graphics();
   private meshRenderer: KoiMeshRenderer | null = null;
@@ -99,6 +106,8 @@ export class KoiEntity {
 
     this.container.label = `koi-${this.id}`;
     this.container.addChild(this.finsGraphics);
+    this.initAtlasFins();
+    this.container.addChild(this.finsSpriteGroup);
 
     if (graphicsConfig.koiRenderer === 'mesh') {
       try {
@@ -113,6 +122,39 @@ export class KoiEntity {
     }
 
     this.container.addChild(this.highlightGraphics);
+  }
+
+  private initAtlasFins(): void {
+    const finIdx = clamp(Math.round(((this.genome.finLength - 0.72) / 0.55) * 3) + 1, 1, 4);
+    const suffix = `0${finIdx}`;
+    const tailPrefix = this.genome.patternType === 'ogon' ? 'gold-tail' : 'pearl-tail';
+    const tailEntry = zenGardenAtlas.getFrame(`${tailPrefix}-${suffix}`);
+    const pecEntry = zenGardenAtlas.getFrame(`pectoral-${suffix}`);
+
+    if (!tailEntry || !pecEntry) return;
+
+    this.tailFrame = tailEntry;
+    this.pecFrame = pecEntry;
+
+    const tail = new Sprite(tailEntry.texture);
+    tail.anchor.set(tailEntry.anchor[0], tailEntry.anchor[1]);
+    tail.alpha = 0.88;
+    this.tailSprite = tail;
+
+    const pecTint = this.genome.patternType === 'ogon' ? 0xffe8ae : 0xffffff;
+    const pecL = new Sprite(pecEntry.texture);
+    pecL.anchor.set(pecEntry.anchor[0], pecEntry.anchor[1]);
+    pecL.alpha = 0.82;
+    pecL.tint = pecTint;
+    this.pecLeftSprite = pecL;
+
+    const pecR = new Sprite(pecEntry.texture);
+    pecR.anchor.set(pecEntry.anchor[0], pecEntry.anchor[1]);
+    pecR.alpha = 0.82;
+    pecR.tint = pecTint;
+    this.pecRightSprite = pecR;
+
+    this.finsSpriteGroup.addChild(tail, pecL, pecR);
   }
 
   private buildSpots(genome: KoiGenome): PatternSpot[] {
@@ -398,7 +440,7 @@ export class KoiEntity {
       )
       .fill({ color: 0x021218, alpha: shadowAlpha * 0.28 });
 
-    // 2. Flowing translucent butterfly-koi veil fins with delicate radiating rays
+    // 2. Flowing translucent butterfly-koi veil fins (ART-06 sprites or procedural fallback)
     const isGold = this.genome.patternType === 'ogon';
     const isAsagi = this.genome.patternType === 'asagi';
     const finBaseColor = isGold
@@ -407,142 +449,189 @@ export class KoiEntity {
         ? lerpColor(this.genome.secondaryColor, 0xffffff, 0.36)
         : 0xf4f9fa;
     const finScale = Math.max(1.08, this.genome.finLength * 1.18);
-    const flutter = Math.sin(this.swimPhase * 0.85 + 0.4) * 0.15;
-
+    const flutter = Math.sin(this.swimPhase * 0.85 + 0.4) * 0.14;
     const pec = this.getSpinePoint(3.0);
-    this.drawButterflyFin(
-      fins,
-      pec.x + pec.nx * pec.halfW * 0.72,
-      pec.y + pec.ny * pec.halfW * 0.72,
-      Math.atan2(pec.ny, pec.nx) + 0.52 + flutter,
-      this.maxHalfWidth * 1.85 * finScale,
-      this.maxHalfWidth * 0.96 * finScale,
-      finBaseColor,
-      0.56,
-    );
-    this.drawButterflyFin(
-      fins,
-      pec.x - pec.nx * pec.halfW * 0.72,
-      pec.y - pec.ny * pec.halfW * 0.72,
-      Math.atan2(-pec.ny, -pec.nx) - 0.52 - flutter,
-      this.maxHalfWidth * 1.85 * finScale,
-      this.maxHalfWidth * 0.96 * finScale,
-      finBaseColor,
-      0.56,
-    );
-
-    const pel = this.getSpinePoint(7.2);
-    this.drawButterflyFin(
-      fins,
-      pel.x + pel.nx * pel.halfW * 0.65,
-      pel.y + pel.ny * pel.halfW * 0.65,
-      Math.atan2(pel.ny, pel.nx) + 0.65 - flutter * 0.5,
-      this.maxHalfWidth * 1.05 * finScale,
-      this.maxHalfWidth * 0.54 * finScale,
-      finBaseColor,
-      0.48,
-    );
-    this.drawButterflyFin(
-      fins,
-      pel.x - pel.nx * pel.halfW * 0.65,
-      pel.y - pel.ny * pel.halfW * 0.65,
-      Math.atan2(-pel.ny, -pel.nx) - 0.65 + flutter * 0.5,
-      this.maxHalfWidth * 1.05 * finScale,
-      this.maxHalfWidth * 0.54 * finScale,
-      finBaseColor,
-      0.48,
-    );
-
-    // Sweeping rounded butterfly veil tail (caudal fin)
     const tailBase = this.spine[NUM_SEGMENTS - 1];
     const tailN = this.getSegmentNormal(NUM_SEGMENTS - 1);
-    const tailLen = this.maxHalfWidth * 2.25 * finScale;
-    const tailSpread = this.maxHalfWidth * 1.24 * finScale;
-    const tailWave =
-      Math.sin(this.swimPhase - NUM_SEGMENTS * 0.52) * this.maxHalfWidth * 0.72;
 
-    const tipX = tailBase.x - tailN.tx * tailLen + tailN.nx * tailWave;
-    const tipY = tailBase.y - tailN.ty * tailLen + tailN.ny * tailWave;
-    const leftTipX = tipX + tailN.nx * tailSpread * 0.86;
-    const leftTipY = tipY + tailN.ny * tailSpread * 0.86;
-    const rightTipX = tipX - tailN.nx * tailSpread * 0.86;
-    const rightTipY = tipY - tailN.ny * tailSpread * 0.86;
-    const notchX =
-      tailBase.x - tailN.tx * (tailLen * 0.52) + tailN.nx * tailWave * 0.45;
-    const notchY =
-      tailBase.y - tailN.ty * (tailLen * 0.52) + tailN.ny * tailWave * 0.45;
+    if (
+      this.tailSprite &&
+      this.pecLeftSprite &&
+      this.pecRightSprite &&
+      this.tailFrame &&
+      this.pecFrame
+    ) {
+      this.finsGraphics.visible = false;
+      this.finsSpriteGroup.visible = true;
 
-    fins
-      .moveTo(tailBase.x + tailN.nx * 2.0, tailBase.y + tailN.ny * 2.0)
-      .bezierCurveTo(
-        tailBase.x - tailN.tx * tailLen * 0.28 + tailN.nx * tailSpread * 0.65,
-        tailBase.y - tailN.ty * tailLen * 0.28 + tailN.ny * tailSpread * 0.65,
-        tailBase.x - tailN.tx * tailLen * 0.68 + tailN.nx * tailSpread * 1.05 + tailN.nx * tailWave * 0.55,
-        tailBase.y - tailN.ty * tailLen * 0.68 + tailN.ny * tailSpread * 1.05 + tailN.ny * tailWave * 0.55,
-        leftTipX,
-        leftTipY,
-      )
-      .bezierCurveTo(
-        leftTipX - tailN.nx * tailSpread * 0.28 + tailN.tx * tailLen * 0.14,
-        leftTipY - tailN.ny * tailSpread * 0.28 + tailN.ty * tailLen * 0.14,
-        notchX + tailN.nx * tailSpread * 0.3 + tailN.tx * tailLen * 0.04,
-        notchY + tailN.ny * tailSpread * 0.3 + tailN.ty * tailLen * 0.04,
-        notchX,
-        notchY,
-      )
-      .bezierCurveTo(
-        notchX - tailN.nx * tailSpread * 0.3 + tailN.tx * tailLen * 0.04,
-        notchY - tailN.ny * tailSpread * 0.3 + tailN.ty * tailLen * 0.04,
-        rightTipX + tailN.nx * tailSpread * 0.28 + tailN.tx * tailLen * 0.14,
-        rightTipY + tailN.ny * tailSpread * 0.28 + tailN.ty * tailLen * 0.14,
-        rightTipX,
-        rightTipY,
-      )
-      .bezierCurveTo(
-        tailBase.x - tailN.tx * tailLen * 0.68 - tailN.nx * tailSpread * 1.05 + tailN.nx * tailWave * 0.55,
-        tailBase.y - tailN.ty * tailLen * 0.68 - tailN.ny * tailSpread * 1.05 + tailN.ny * tailWave * 0.55,
-        tailBase.x - tailN.tx * tailLen * 0.28 - tailN.nx * tailSpread * 0.65,
-        tailBase.y - tailN.ty * tailLen * 0.28 - tailN.ny * tailSpread * 0.65,
-        tailBase.x - tailN.nx * 2.0,
-        tailBase.y - tailN.ny * 2.0,
-      )
-      .closePath()
-      .fill({ color: finBaseColor, alpha: 0.6 });
+      // Tail sprite hangs downward (+Y) from top-center anchor [0.5, 0.025]
+      const targetTailLen = this.maxHalfWidth * 2.55 * finScale;
+      const tailScale = targetTailLen / Math.max(1, this.tailFrame.height);
+      const tailWag = Math.sin(this.swimPhase - NUM_SEGMENTS * 0.52) * 0.2;
+      this.tailSprite.position.set(
+        tailBase.x + tailN.tx * 2.0,
+        tailBase.y + tailN.ty * 2.0,
+      );
+      this.tailSprite.rotation = Math.atan2(-tailN.ty, -tailN.tx) - Math.PI / 2 + tailWag;
+      this.tailSprite.scale.set(tailScale);
 
-    fins.stroke({ color: 0xffffff, alpha: 0.24, width: 0.8 });
+      // Pectoral sprite flows down-right (+X, +Y) from top-left anchor [0.05, 0.04]
+      const pecDiag = Math.hypot(this.pecFrame.width, this.pecFrame.height);
+      const targetPecLen = this.maxHalfWidth * 2.0 * finScale;
+      const pecScale = targetPecLen / Math.max(1, pecDiag);
+      const pecHeading = Math.atan2(pec.ty, pec.tx);
 
-    // Silky pearlescent inner veil near tail base for luminous translucent depth
-    const innerLen = tailLen * 0.5;
-    const innerSpread = tailSpread * 0.55;
-    const innerTipX = tailBase.x - tailN.tx * innerLen + tailN.nx * tailWave * 0.45;
-    const innerTipY = tailBase.y - tailN.ty * innerLen + tailN.ny * tailWave * 0.45;
-    fins
-      .moveTo(tailBase.x + tailN.nx * 1.6, tailBase.y + tailN.ny * 1.6)
-      .quadraticCurveTo(
-        tailBase.x - tailN.tx * innerLen * 0.5 + tailN.nx * innerSpread * 0.72,
-        tailBase.y - tailN.ty * innerLen * 0.5 + tailN.ny * innerSpread * 0.72,
-        innerTipX + tailN.nx * innerSpread * 0.5,
-        innerTipY + tailN.ny * innerSpread * 0.5,
-      )
-      .lineTo(innerTipX, innerTipY)
-      .quadraticCurveTo(
-        tailBase.x - tailN.tx * innerLen * 0.5 - tailN.nx * innerSpread * 0.72,
-        tailBase.y - tailN.ty * innerLen * 0.5 - tailN.ny * innerSpread * 0.72,
-        tailBase.x - tailN.nx * 1.6,
-        tailBase.y - tailN.ny * 1.6,
-      )
-      .closePath()
-      .fill({ color: 0xffffff, alpha: 0.2 });
+      // Right side (+n): unflipped (+scale.x), local +X -> +n, local +Y -> -t
+      this.pecRightSprite.position.set(
+        pec.x + pec.nx * pec.halfW * 0.65,
+        pec.y + pec.ny * pec.halfW * 0.65,
+      );
+      this.pecRightSprite.rotation = pecHeading + Math.PI / 2 - flutter;
+      this.pecRightSprite.scale.set(pecScale, pecScale);
 
-    // Delicate radiating fin rays across the veil tail
-    for (let r = -4; r <= 4; r++) {
-      const f = Math.abs(r) / 4;
-      const targetX = lerp(notchX, r < 0 ? rightTipX : leftTipX, f * 0.94);
-      const targetY = lerp(notchY, r < 0 ? rightTipY : leftTipY, f * 0.94);
+      // Left side (-n): horizontally flipped (-scale.x), local -X -> -n, local +Y -> -t
+      this.pecLeftSprite.position.set(
+        pec.x - pec.nx * pec.halfW * 0.65,
+        pec.y - pec.ny * pec.halfW * 0.65,
+      );
+      this.pecLeftSprite.rotation = pecHeading + Math.PI / 2 + flutter;
+      this.pecLeftSprite.scale.set(-pecScale, pecScale);
+    } else {
+      this.finsGraphics.visible = true;
+      this.finsSpriteGroup.visible = false;
+
+      this.drawButterflyFin(
+        fins,
+        pec.x + pec.nx * pec.halfW * 0.72,
+        pec.y + pec.ny * pec.halfW * 0.72,
+        Math.atan2(pec.ny, pec.nx) + 0.52 + flutter,
+        this.maxHalfWidth * 1.85 * finScale,
+        this.maxHalfWidth * 0.96 * finScale,
+        finBaseColor,
+        0.56,
+      );
+      this.drawButterflyFin(
+        fins,
+        pec.x - pec.nx * pec.halfW * 0.72,
+        pec.y - pec.ny * pec.halfW * 0.72,
+        Math.atan2(-pec.ny, -pec.nx) - 0.52 - flutter,
+        this.maxHalfWidth * 1.85 * finScale,
+        this.maxHalfWidth * 0.96 * finScale,
+        finBaseColor,
+        0.56,
+      );
+
+      const pel = this.getSpinePoint(7.2);
+      this.drawButterflyFin(
+        fins,
+        pel.x + pel.nx * pel.halfW * 0.65,
+        pel.y + pel.ny * pel.halfW * 0.65,
+        Math.atan2(pel.ny, pel.nx) + 0.65 - flutter * 0.5,
+        this.maxHalfWidth * 1.05 * finScale,
+        this.maxHalfWidth * 0.54 * finScale,
+        finBaseColor,
+        0.48,
+      );
+      this.drawButterflyFin(
+        fins,
+        pel.x - pel.nx * pel.halfW * 0.65,
+        pel.y - pel.ny * pel.halfW * 0.65,
+        Math.atan2(-pel.ny, -pel.nx) - 0.65 + flutter * 0.5,
+        this.maxHalfWidth * 1.05 * finScale,
+        this.maxHalfWidth * 0.54 * finScale,
+        finBaseColor,
+        0.48,
+      );
+
+      // Sweeping rounded butterfly veil tail (caudal fin)
+      const tailLen = this.maxHalfWidth * 2.25 * finScale;
+      const tailSpread = this.maxHalfWidth * 1.24 * finScale;
+      const tailWave =
+        Math.sin(this.swimPhase - NUM_SEGMENTS * 0.52) * this.maxHalfWidth * 0.72;
+
+      const tipX = tailBase.x - tailN.tx * tailLen + tailN.nx * tailWave;
+      const tipY = tailBase.y - tailN.ty * tailLen + tailN.ny * tailWave;
+      const leftTipX = tipX + tailN.nx * tailSpread * 0.86;
+      const leftTipY = tipY + tailN.ny * tailSpread * 0.86;
+      const rightTipX = tipX - tailN.nx * tailSpread * 0.86;
+      const rightTipY = tipY - tailN.ny * tailSpread * 0.86;
+      const notchX =
+        tailBase.x - tailN.tx * (tailLen * 0.52) + tailN.nx * tailWave * 0.45;
+      const notchY =
+        tailBase.y - tailN.ty * (tailLen * 0.52) + tailN.ny * tailWave * 0.45;
+
       fins
-        .moveTo(tailBase.x, tailBase.y)
-        .lineTo(targetX, targetY)
-        .stroke({ color: 0xffffff, alpha: 0.22, width: 0.72 });
+        .moveTo(tailBase.x + tailN.nx * 2.0, tailBase.y + tailN.ny * 2.0)
+        .bezierCurveTo(
+          tailBase.x - tailN.tx * tailLen * 0.28 + tailN.nx * tailSpread * 0.65,
+          tailBase.y - tailN.ty * tailLen * 0.28 + tailN.ny * tailSpread * 0.65,
+          tailBase.x - tailN.tx * tailLen * 0.68 + tailN.nx * tailSpread * 1.05 + tailN.nx * tailWave * 0.55,
+          tailBase.y - tailN.ty * tailLen * 0.68 + tailN.ny * tailSpread * 1.05 + tailN.ny * tailWave * 0.55,
+          leftTipX,
+          leftTipY,
+        )
+        .bezierCurveTo(
+          leftTipX - tailN.nx * tailSpread * 0.28 + tailN.tx * tailLen * 0.14,
+          leftTipY - tailN.ny * tailSpread * 0.28 + tailN.ty * tailLen * 0.14,
+          notchX + tailN.nx * tailSpread * 0.3 + tailN.tx * tailLen * 0.04,
+          notchY + tailN.ny * tailSpread * 0.3 + tailN.ty * tailLen * 0.04,
+          notchX,
+          notchY,
+        )
+        .bezierCurveTo(
+          notchX - tailN.nx * tailSpread * 0.3 + tailN.tx * tailLen * 0.04,
+          notchY - tailN.ny * tailSpread * 0.3 + tailN.ty * tailLen * 0.04,
+          rightTipX + tailN.nx * tailSpread * 0.28 + tailN.tx * tailLen * 0.14,
+          rightTipY + tailN.ny * tailSpread * 0.28 + tailN.ty * tailLen * 0.14,
+          rightTipX,
+          rightTipY,
+        )
+        .bezierCurveTo(
+          tailBase.x - tailN.tx * tailLen * 0.68 - tailN.nx * tailSpread * 1.05 + tailN.nx * tailWave * 0.55,
+          tailBase.y - tailN.ty * tailLen * 0.68 - tailN.ny * tailSpread * 1.05 + tailN.ny * tailWave * 0.55,
+          tailBase.x - tailN.tx * tailLen * 0.28 - tailN.nx * tailSpread * 0.65,
+          tailBase.y - tailN.ty * tailLen * 0.28 - tailN.ny * tailSpread * 0.65,
+          tailBase.x - tailN.nx * 2.0,
+          tailBase.y - tailN.ny * 2.0,
+        )
+        .closePath()
+        .fill({ color: finBaseColor, alpha: 0.6 });
+
+      fins.stroke({ color: 0xffffff, alpha: 0.24, width: 0.8 });
+
+      // Silky pearlescent inner veil near tail base for luminous translucent depth
+      const innerLen = tailLen * 0.5;
+      const innerSpread = tailSpread * 0.55;
+      const innerTipX = tailBase.x - tailN.tx * innerLen + tailN.nx * tailWave * 0.45;
+      const innerTipY = tailBase.y - tailN.ty * innerLen + tailN.ny * tailWave * 0.45;
+      fins
+        .moveTo(tailBase.x + tailN.nx * 1.6, tailBase.y + tailN.ny * 1.6)
+        .quadraticCurveTo(
+          tailBase.x - tailN.tx * innerLen * 0.5 + tailN.nx * innerSpread * 0.72,
+          tailBase.y - tailN.ty * innerLen * 0.5 + tailN.ny * innerSpread * 0.72,
+          innerTipX + tailN.nx * innerSpread * 0.5,
+          innerTipY + tailN.ny * innerSpread * 0.5,
+        )
+        .lineTo(innerTipX, innerTipY)
+        .quadraticCurveTo(
+          tailBase.x - tailN.tx * innerLen * 0.5 - tailN.nx * innerSpread * 0.72,
+          tailBase.y - tailN.ty * innerLen * 0.5 - tailN.ny * innerSpread * 0.72,
+          tailBase.x - tailN.nx * 1.6,
+          tailBase.y - tailN.ny * 1.6,
+        )
+        .closePath()
+        .fill({ color: 0xffffff, alpha: 0.2 });
+
+      // Delicate radiating fin rays across the veil tail
+      for (let r = -4; r <= 4; r++) {
+        const f = Math.abs(r) / 4;
+        const targetX = lerp(notchX, r < 0 ? rightTipX : leftTipX, f * 0.94);
+        const targetY = lerp(notchY, r < 0 ? rightTipY : leftTipY, f * 0.94);
+        fins
+          .moveTo(tailBase.x, tailBase.y)
+          .lineTo(targetX, targetY)
+          .stroke({ color: 0xffffff, alpha: 0.22, width: 0.72 });
+      }
     }
 
     // 3. Main koi body: deforming high-res cached Mesh (G2) or Graphics fallback

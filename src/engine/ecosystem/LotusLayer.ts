@@ -1,6 +1,7 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { createRng, lerp } from '../utils/random';
 import { LOTUS_CLUSTERS } from '../layout/pondLayout';
+import { zenGardenAtlas } from '../assets/ZenGardenAtlas';
 
 export interface LotusPadAnchor {
   id: number;
@@ -29,15 +30,34 @@ interface LotusPadItem {
   hasFlower: boolean;
   flowerAngle: number;
   flowerScale: number;
+  padBaseScale: number;
+  flowerBaseScale: number;
   shadow: Graphics;
-  container: Graphics;
-  flowerGfx: Graphics | null;
+  container: Container;
+  flowerGfx: Container | null;
 }
 
+const PAD_FRAME_IDS = [
+  'pad-02',
+  'pad-06',
+  'pad-10',
+  'pad-04',
+  'pad-08',
+  'pad-12',
+  'pad-01',
+  'pad-14',
+];
+
+const FLOWER_FRAME_MAP: Record<'pink' | 'white' | 'blush' | 'bud', string[]> = {
+  pink: ['lotus-04', 'lotus-03', 'lotus-08'],
+  blush: ['lotus-11', 'lotus-07', 'lotus-10'],
+  white: ['lotus-12', 'lotus-09'],
+  bud: ['lotus-01', 'lotus-05', 'lotus-02'],
+};
+
 /**
- * Layer 5 (flora) — Upgraded reference-matched lotus clusters with
- * richly veined olive-emerald lily pads, glistening 3D water droplets,
- * and layered pointed pink lotus blooms.
+ * Layer 5 (flora) — Uses ChatGPT's ART-02 `lotus.webp` sprites when loaded,
+ * keeping soft contact shadows, ripple sway, and full procedural fallback.
  */
 export class LotusLayer {
   private shadowLayer: Container;
@@ -57,7 +77,6 @@ export class LotusLayer {
   private computeResponsiveScale(w: number, h: number): number {
     const shortSide = Math.min(w, h);
     const isPortrait = w < h;
-    // Shrink clusters slightly on narrow portrait screens so center stays 70–80% open
     const base = isPortrait ? shortSide / 580 : shortSide / 720;
     return Math.min(1.18, Math.max(0.62, base));
   }
@@ -69,7 +88,6 @@ export class LotusLayer {
     const scaleFactor = this.computeResponsiveScale(this.width, this.height);
 
     for (const pad of this.pads) {
-      // Keep top-left / bottom-right clusters clear of TopBar & BottomDock on narrow portrait screens
       const targetNY = isPortrait
         ? pad.normY < 0.5
           ? Math.max(0.14, pad.normY)
@@ -83,10 +101,16 @@ export class LotusLayer {
       pad.vy = 0;
       pad.responsiveScale = scaleFactor;
       pad.radius = pad.baseRadius * scaleFactor;
-      pad.container.scale.set(scaleFactor);
+      pad.container.scale.set(pad.padBaseScale * scaleFactor);
       pad.shadow.scale.set(scaleFactor);
-      pad.flowerGfx?.scale.set(pad.flowerScale * scaleFactor);
+      pad.flowerGfx?.scale.set(pad.flowerBaseScale * pad.flowerScale * scaleFactor);
     }
+  }
+
+  rebuildForAtlas(): void {
+    const count = this.targetCount;
+    this.destroy();
+    this.setCount(count);
   }
 
   setCount(count: number): void {
@@ -116,14 +140,43 @@ export class LotusLayer {
       const flowerType = spot.flower ?? 'pink';
 
       const shadow = new Graphics();
-      const padGfx = new Graphics();
       this.drawPadShadow(shadow, baseRadius, notchAngle);
-      this.drawLilyPad(padGfx, baseRadius, notchAngle, rng, idx % 3);
 
-      let flowerGfx: Graphics | null = null;
+      // Prefer ART-02 atlas sprite for lily pad
+      const padEntry = zenGardenAtlas.getFrame(
+        PAD_FRAME_IDS[idx % PAD_FRAME_IDS.length],
+      );
+      let padDisplay: Container;
+      let padBaseScale = 1;
+      if (padEntry) {
+        const sp = new Sprite(padEntry.texture);
+        sp.anchor.set(padEntry.anchor[0], padEntry.anchor[1]);
+        padBaseScale = (baseRadius * 2.18) / Math.max(1, Math.max(padEntry.width, padEntry.height));
+        padDisplay = sp;
+      } else {
+        const padGfx = new Graphics();
+        this.drawLilyPad(padGfx, baseRadius, notchAngle, rng, idx % 3);
+        padDisplay = padGfx;
+      }
+
+      // Prefer ART-02 atlas sprite for independent lotus bloom
+      let flowerDisplay: Container | null = null;
+      let flowerBaseScale = 1;
       if (hasFlower) {
-        flowerGfx = new Graphics();
-        this.drawLotusFlower(flowerGfx, baseRadius * 0.72, flowerType, rng);
+        const choices = FLOWER_FRAME_MAP[flowerType];
+        const fEntry = zenGardenAtlas.getFrame(choices[idx % choices.length]);
+        if (fEntry) {
+          const sp = new Sprite(fEntry.texture);
+          sp.anchor.set(fEntry.anchor[0], fEntry.anchor[1]);
+          flowerBaseScale =
+            (baseRadius * (flowerType === 'bud' ? 0.95 : 1.55)) /
+            Math.max(1, Math.max(fEntry.width, fEntry.height));
+          flowerDisplay = sp;
+        } else {
+          const flowerGfx = new Graphics();
+          this.drawLotusFlower(flowerGfx, baseRadius * 0.72, flowerType, rng);
+          flowerDisplay = flowerGfx;
+        }
       }
 
       const targetNY = isPortrait
@@ -134,15 +187,15 @@ export class LotusLayer {
       const bx = spot.nx * this.width;
       const by = targetNY * this.height;
       shadow.position.set(bx + 10, by + 13);
-      padGfx.position.set(bx, by);
-      padGfx.scale.set(scaleFactor);
+      padDisplay.position.set(bx, by);
+      padDisplay.scale.set(padBaseScale * scaleFactor);
       shadow.scale.set(scaleFactor);
-      flowerGfx?.position.set(bx, by);
-      flowerGfx?.scale.set(scaleFactor);
+      flowerDisplay?.position.set(bx, by);
+      flowerDisplay?.scale.set(flowerBaseScale * scaleFactor);
 
       this.shadowLayer.addChild(shadow);
-      this.floatingLayer.addChild(padGfx);
-      if (flowerGfx) this.floatingLayer.addChild(flowerGfx);
+      this.floatingLayer.addChild(padDisplay);
+      if (flowerDisplay) this.floatingLayer.addChild(flowerDisplay);
 
       this.pads.push({
         id: idx,
@@ -163,9 +216,11 @@ export class LotusLayer {
         hasFlower,
         flowerAngle: rng() * Math.PI * 2,
         flowerScale: 0.96 + rng() * 0.16,
+        padBaseScale,
+        flowerBaseScale,
         shadow,
-        container: padGfx,
-        flowerGfx,
+        container: padDisplay,
+        flowerGfx: flowerDisplay,
       });
     }
   }
@@ -401,7 +456,9 @@ export class LotusLayer {
         pad.flowerGfx.position.set(drawX, drawY);
         pad.flowerGfx.rotation = rot * 1.15;
         const breathe = 1 + Math.sin(this.elapsed * 0.65 + pad.swayPhase) * 0.025;
-        pad.flowerGfx.scale.set(pad.flowerScale * pad.responsiveScale * breathe);
+        pad.flowerGfx.scale.set(
+          pad.flowerBaseScale * pad.flowerScale * pad.responsiveScale * breathe,
+        );
       }
     }
   }

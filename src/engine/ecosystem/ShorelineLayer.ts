@@ -1,5 +1,6 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { createRng } from '../utils/random';
+import { zenGardenAtlas } from '../assets/ZenGardenAtlas';
 
 interface SwayItem {
   container: Container;
@@ -8,12 +9,13 @@ interface SwayItem {
   baseRot: number;
   phase: number;
   swayAmp: number;
+  baseScale: number;
 }
 
 /**
  * Overhanging shoreline botanicals rendered above the pond surface:
- * - Draping Japanese Red Maple branches (lá phong đỏ) in the top-left corner
- * - Lush green ferns (dương xỉ) sprouting from mossy rocks around the rim
+ * Uses ChatGPT's ART-03 `plants.webp` (fern-01..04, maple-01..04) when loaded,
+ * keeping procedural vector ferns & maple branches as fallback.
  */
 export class ShorelineLayer {
   readonly container = new Container();
@@ -28,40 +30,51 @@ export class ShorelineLayer {
     this.buildFoliage();
   }
 
+  rebuildForAtlas(): void {
+    for (const child of this.container.removeChildren()) {
+      child.destroy({ children: true });
+    }
+    this.items = [];
+    this.buildFoliage();
+    this.resize(this.width, this.height);
+  }
+
   private buildFoliage(): void {
     const rng = createRng(991144);
 
     // 1. Lush Green Fern Fronds sprouting around mossy rocky corners
     const fernSpecs: Array<{
+      id: string;
       nx: number;
       ny: number;
       rot: number;
       len: number;
       shade: number;
     }> = [
-      // Top-center rock ferns
-      { nx: 0.4, ny: 0.0, rot: 1.9, len: 88, shade: 0 },
-      { nx: 0.43, ny: 0.01, rot: 1.35, len: 102, shade: 1 },
-      { nx: 0.45, ny: 0.0, rot: 0.9, len: 76, shade: 2 },
-      // Left-upper fern near lotus
-      { nx: 0.0, ny: 0.34, rot: 0.25, len: 86, shade: 1 },
-      { nx: 0.01, ny: 0.38, rot: 0.65, len: 72, shade: 0 },
-      // Bottom-left dramatic mossy ledge ferns
-      { nx: 0.02, ny: 0.85, rot: -0.45, len: 112, shade: 1 },
-      { nx: 0.05, ny: 0.9, rot: -0.82, len: 98, shade: 0 },
-      { nx: 0.09, ny: 0.97, rot: -0.32, len: 86, shade: 2 },
-      // Right edge ferns framing bottom-right lotus
-      { nx: 1.0, ny: 0.68, rot: 2.8, len: 92, shade: 1 },
-      { nx: 0.98, ny: 0.72, rot: 2.45, len: 80, shade: 0 },
-      { nx: 0.99, ny: 0.94, rot: 3.6, len: 92, shade: 2 },
+      { id: 'fern-01', nx: 0.42, ny: 0.02, rot: 1.55, len: 94, shade: 0 },
+      { id: 'fern-03', nx: 0.47, ny: 0.02, rot: 1.05, len: 82, shade: 2 },
+      { id: 'fern-02', nx: 0.02, ny: 0.36, rot: 0.35, len: 90, shade: 1 },
+      { id: 'fern-01', nx: 0.04, ny: 0.87, rot: -0.45, len: 112, shade: 1 },
+      { id: 'fern-04', nx: 0.1, ny: 0.96, rot: -0.25, len: 92, shade: 2 },
+      { id: 'fern-03', nx: 0.98, ny: 0.69, rot: 2.65, len: 94, shade: 1 },
+      { id: 'fern-02', nx: 0.97, ny: 0.94, rot: 3.35, len: 88, shade: 0 },
     ];
 
     for (let i = 0; i < fernSpecs.length; i++) {
       const f = fernSpecs[i];
       const holder = new Container();
-      const gfx = new Graphics();
-      this.drawFernFrond(gfx, f.len, f.shade);
-      holder.addChild(gfx);
+      const entry = zenGardenAtlas.getFrame(f.id);
+      let baseScale = 1;
+      if (entry) {
+        const sp = new Sprite(entry.texture);
+        sp.anchor.set(entry.anchor[0], entry.anchor[1]);
+        baseScale = (f.len * 1.18) / Math.max(1, Math.max(entry.width, entry.height));
+        holder.addChild(sp);
+      } else {
+        const gfx = new Graphics();
+        this.drawFernFrond(gfx, f.len, f.shade);
+        holder.addChild(gfx);
+      }
       holder.rotation = f.rot;
       this.container.addChild(holder);
       this.items.push({
@@ -70,24 +83,34 @@ export class ShorelineLayer {
         ny: f.ny,
         baseRot: f.rot,
         phase: rng() * Math.PI * 2,
-        swayAmp: 0.032 + rng() * 0.02,
+        swayAmp: 0.028 + rng() * 0.018,
+        baseScale,
       });
     }
 
-    // 2. Draping Japanese Red Maple branches (lá phong đỏ) in top-left corner
-    const mapleBranches: Array<{ nx: number; ny: number; rot: number; scale: number }> = [
-      { nx: 0.03, ny: 0.0, rot: 0.15, scale: 1.05 },
-      { nx: 0.15, ny: 0.0, rot: 0.45, scale: 0.96 },
-      { nx: 0.27, ny: 0.0, rot: 0.62, scale: 0.9 },
-      { nx: 0.0, ny: 0.1, rot: -0.1, scale: 0.92 },
+    // 2. Draping Japanese Red Maple sprays (lá phong đỏ) in top-left corner
+    const mapleBranches: Array<{ id: string; nx: number; ny: number; rot: number; scale: number }> = [
+      { id: 'maple-01', nx: 0.05, ny: 0.04, rot: 0.25, scale: 0.56 },
+      { id: 'maple-02', nx: 0.16, ny: 0.02, rot: 0.45, scale: 0.5 },
+      { id: 'maple-03', nx: 0.27, ny: 0.01, rot: 0.55, scale: 0.44 },
+      { id: 'maple-04', nx: 0.01, ny: 0.14, rot: -0.1, scale: 0.46 },
     ];
 
     for (let i = 0; i < mapleBranches.length; i++) {
       const b = mapleBranches[i];
       const holder = new Container();
-      const gfx = new Graphics();
-      this.drawMapleCluster(gfx, b.scale, createRng(1200 + i * 73));
-      holder.addChild(gfx);
+      const entry = zenGardenAtlas.getFrame(b.id);
+      let baseScale = 1;
+      if (entry) {
+        const sp = new Sprite(entry.texture);
+        sp.anchor.set(entry.anchor[0], entry.anchor[1]);
+        baseScale = b.scale;
+        holder.addChild(sp);
+      } else {
+        const gfx = new Graphics();
+        this.drawMapleCluster(gfx, b.scale * 1.8, createRng(1200 + i * 73));
+        holder.addChild(gfx);
+      }
       holder.rotation = b.rot;
       this.container.addChild(holder);
       this.items.push({
@@ -96,7 +119,8 @@ export class ShorelineLayer {
         ny: b.ny,
         baseRot: b.rot,
         phase: rng() * Math.PI * 2,
-        swayAmp: 0.028 + rng() * 0.015,
+        swayAmp: 0.024 + rng() * 0.014,
+        baseScale,
       });
     }
   }
@@ -245,11 +269,11 @@ export class ShorelineLayer {
   resize(width: number, height: number): void {
     this.width = Math.max(320, width);
     this.height = Math.max(240, height);
-    const scale = Math.min(1.18, Math.max(0.7, Math.min(this.width, this.height) / 720));
+    const scale = Math.min(1.18, Math.max(0.68, Math.min(this.width, this.height) / 720));
 
     for (const item of this.items) {
       item.container.position.set(item.nx * this.width, item.ny * this.height);
-      item.container.scale.set(scale);
+      item.container.scale.set(scale * item.baseScale);
     }
   }
 

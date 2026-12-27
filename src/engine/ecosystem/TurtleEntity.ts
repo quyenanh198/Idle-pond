@@ -1,13 +1,20 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { angleDiff, clamp, lerp } from '../utils/random';
+import { zenGardenAtlas, type AtlasFrameEntry } from '../assets/ZenGardenAtlas';
+
+const TURTLE_FRAME_IDS = ['turtle-01', 'turtle-02', 'turtle-03', 'turtle-04'] as const;
 
 /**
- * Top-down procedural baby pond turtle swimming gently through the underwater layer.
+ * Top-down baby pond turtle swimming gently through the underwater layer.
+ * Uses ChatGPT's Zen Garden 1.0 `life.webp` (ART-07) sprites when loaded,
+ * with automatic procedural Graphics fallback.
  */
 export class TurtleEntity {
   readonly shadowGraphics = new Graphics();
   readonly container = new Container();
   private bodyGraphics = new Graphics();
+  private bodySprite: Sprite | null = null;
+  private spriteFrame: AtlasFrameEntry | null = null;
 
   x: number;
   y: number;
@@ -19,14 +26,28 @@ export class TurtleEntity {
   wanderTimer = 2 + Math.random() * 4;
   scale: number;
   depth = 0.62;
+  variantIndex: number;
 
-  constructor(x: number, y: number, scale = 0.92) {
+  constructor(x: number, y: number, scale = 0.92, variantIndex = 0) {
     this.x = x;
     this.y = y;
     this.angle = Math.random() * Math.PI * 2;
     this.targetAngle = this.angle;
     this.scale = scale;
-    this.container.addChild(this.bodyGraphics);
+    this.variantIndex = variantIndex;
+
+    const frame = zenGardenAtlas.getFrame(
+      TURTLE_FRAME_IDS[Math.abs(variantIndex) % TURTLE_FRAME_IDS.length],
+    );
+    if (frame) {
+      this.spriteFrame = frame;
+      const sp = new Sprite(frame.texture);
+      sp.anchor.set(frame.anchor[0], frame.anchor[1]);
+      this.bodySprite = sp;
+      this.container.addChild(sp);
+    } else {
+      this.container.addChild(this.bodyGraphics);
+    }
   }
 
   update(
@@ -90,19 +111,30 @@ export class TurtleEntity {
   private render(): void {
     const g = this.bodyGraphics;
     const s = this.shadowGraphics;
-    g.clear();
     s.clear();
 
     const r = 15 * this.scale;
     const row = Math.sin(this.swimPhase) * 0.34;
 
-    this.container.position.set(this.x, this.y);
-    this.container.rotation = this.angle;
-
     // Offset shadow on riverbed
     s.position.set(this.x + this.depth * 14, this.y + this.depth * 18);
     s.rotation = this.angle;
-    s.ellipse(0, 0, r * 1.28, r * 1.05).fill({ color: 0x031418, alpha: 0.28 });
+    s.ellipse(0, 0, r * 1.38, r * 1.05).fill({ color: 0x031418, alpha: 0.3 });
+
+    if (this.bodySprite && this.spriteFrame) {
+      const sway = Math.sin(this.swimPhase * 0.9) * 0.055;
+      const baseScale = (50 * this.scale) / Math.max(1, this.spriteFrame.height);
+      const bob = 1 + Math.sin(this.swimPhase * 0.8) * 0.02;
+      this.container.position.set(this.x, this.y);
+      // life.webp turtles face up (-Y); rotate +PI/2 to align with heading (+X)
+      this.container.rotation = this.angle + Math.PI / 2 + sway;
+      this.bodySprite.scale.set(baseScale * bob, baseScale * (2 - bob));
+      return;
+    }
+
+    g.clear();
+    this.container.position.set(this.x, this.y);
+    this.container.rotation = this.angle;
 
     // Little tail
     g.moveTo(-r * 0.9, 0)
@@ -213,7 +245,12 @@ export class TurtleManager {
     while (this.turtles.length < target) {
       const x = this.width * (0.2 + Math.random() * 0.6);
       const y = this.height * (0.2 + Math.random() * 0.6);
-      const turtle = new TurtleEntity(x, y, 0.85 + Math.random() * 0.25);
+      const turtle = new TurtleEntity(
+        x,
+        y,
+        0.85 + Math.random() * 0.25,
+        this.turtles.length,
+      );
       this.shadowLayer.addChild(turtle.shadowGraphics);
       this.underwaterLayer.addChild(turtle.container);
       this.turtles.push(turtle);

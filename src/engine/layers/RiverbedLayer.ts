@@ -1,25 +1,39 @@
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { createRng } from '../utils/random';
 import { SHALLOW_ZONES } from '../layout/pondLayout';
+import { zenGardenAtlas } from '../assets/ZenGardenAtlas';
 
 /**
- * Layer 0 — Stylized Semi-Realistic Riverbed matching reference art.
- * Deep Prussian/emerald-teal center for high koi contrast, bright sunlit
- * turquoise-jade shallows in top-right and bottom-left corners, smooth
- * submerged river stones, sculpted mossy slate boulders, and soft tree shadows.
+ * Layer 0 — Stylized Semi-Realistic Riverbed.
+ * Uses ChatGPT's Zen Garden 1.0 `bed.webp`, `rock.webp` (ART-01), and `weed.webp` (ART-03)
+ * when loaded; falls back seamlessly to the procedural offscreen canvas riverbed.
  */
 export class RiverbedLayer {
   readonly container = new Container();
   private sprite: Sprite | null = null;
   private texture: Texture | null = null;
+  private decorGroup = new Container();
+  private usingAtlas = false;
 
   constructor() {
     this.container.label = 'riverbed-layer';
+    this.decorGroup.label = 'riverbed-atlas-decor';
+    this.container.addChild(this.decorGroup);
   }
 
   resize(width: number, height: number): void {
     const safeW = Math.max(320, Math.round(width));
     const safeH = Math.max(240, Math.round(height));
+
+    const bedTex = zenGardenAtlas.getExtraTexture('bed');
+    if (bedTex) {
+      this.usingAtlas = true;
+      this.renderAtlasScene(bedTex, safeW, safeH);
+      return;
+    }
+
+    this.usingAtlas = false;
+    this.decorGroup.removeChildren().forEach((c) => c.destroy());
 
     const scale = Math.min(1, 1600 / Math.max(safeW, safeH));
     const texW = Math.max(320, Math.round(safeW * scale));
@@ -36,7 +50,7 @@ export class RiverbedLayer {
     const newTexture = Texture.from(canvas);
     if (!this.sprite) {
       this.sprite = new Sprite(newTexture);
-      this.container.addChild(this.sprite);
+      this.container.addChildAt(this.sprite, 0);
     } else {
       this.sprite.texture = newTexture;
     }
@@ -47,6 +61,95 @@ export class RiverbedLayer {
     this.texture = newTexture;
     this.sprite.width = safeW;
     this.sprite.height = safeH;
+  }
+
+  private renderAtlasScene(bedTex: Texture, w: number, h: number): void {
+    // 1. Cover-fit bed.webp seamlessly across desktop & mobile
+    if (!this.sprite) {
+      this.sprite = new Sprite(bedTex);
+      this.container.addChildAt(this.sprite, 0);
+    } else {
+      this.sprite.texture = bedTex;
+    }
+    if (this.texture) {
+      this.texture.destroy(true);
+      this.texture = null;
+    }
+    const imgAspect = bedTex.width / Math.max(1, bedTex.height);
+    const viewAspect = w / Math.max(1, h);
+    if (viewAspect > imgAspect) {
+      this.sprite.width = w;
+      this.sprite.height = w / imgAspect;
+    } else {
+      this.sprite.height = h;
+      this.sprite.width = h * imgAspect;
+    }
+    this.sprite.anchor.set(0.5);
+    this.sprite.position.set(w * 0.5, h * 0.5);
+
+    // 2. Rebuild corner submerged weeds & mossy slate rocks cleanly for this viewport
+    for (const child of this.decorGroup.removeChildren()) {
+      child.destroy();
+    }
+
+    const shortSide = Math.min(w, h);
+    const scaleUnit = Math.min(1.22, Math.max(0.58, shortSide / 720));
+
+    // Submerged aquatic weeds softly tucked near rocky edges
+    const weedSpots = [
+      { id: 'weed-01', nx: 0.14, ny: 0.34, s: 0.52, rot: 0.3 },
+      { id: 'weed-02', nx: 0.87, ny: 0.32, s: 0.54, rot: -0.4 },
+      { id: 'weed-04', nx: 0.19, ny: 0.8, s: 0.5, rot: 1.2 },
+      { id: 'weed-05', nx: 0.78, ny: 0.73, s: 0.48, rot: -0.9 },
+      { id: 'weed-06', nx: 0.38, ny: 0.1, s: 0.44, rot: 0.6 },
+    ];
+    for (const ws of weedSpots) {
+      const f = zenGardenAtlas.getFrame(ws.id);
+      if (!f) continue;
+      const sp = new Sprite(f.texture);
+      sp.anchor.set(f.anchor[0], f.anchor[1]);
+      sp.position.set(ws.nx * w, ws.ny * h);
+      sp.rotation = ws.rot;
+      sp.scale.set(ws.s * scaleUnit);
+      sp.alpha = 0.62;
+      this.decorGroup.addChild(sp);
+    }
+
+    // Sculpted mossy corner boulders using recommended README frames
+    const rockSpots = [
+      { id: 'rock-03', nx: 0.48, ny: 0.01, s: 0.92, rot: 0.08 },
+      { id: 'rock-15', nx: 0.04, ny: 0.88, s: 1.12, rot: 0.32 },
+      { id: 'rock-08', nx: 0.15, ny: 0.98, s: 0.82, rot: -0.15 },
+      { id: 'rock-21', nx: 0.98, ny: 0.19, s: 0.95, rot: -0.42 },
+      { id: 'rock-19', nx: 0.9, ny: 0.97, s: 1.05, rot: -0.18 },
+      { id: 'rock-14', nx: 0.0, ny: 0.35, s: 0.78, rot: 0.4 },
+      { id: 'rock-13', nx: 1.0, ny: 0.71, s: 0.78, rot: 0.25 },
+    ];
+    for (const rs of rockSpots) {
+      const f = zenGardenAtlas.getFrame(rs.id);
+      if (!f) continue;
+
+      const shadow = new Graphics();
+      const sr = Math.max(f.width, f.height) * 0.42 * rs.s * scaleUnit;
+      shadow.ellipse(rs.nx * w + 8, rs.ny * h + 10, sr * 1.12, sr * 0.82).fill({
+        color: 0x021218,
+        alpha: 0.42,
+      });
+      this.decorGroup.addChild(shadow);
+
+      const sp = new Sprite(f.texture);
+      sp.anchor.set(f.anchor[0], f.anchor[1]);
+      sp.position.set(rs.nx * w, rs.ny * h);
+      sp.rotation = rs.rot;
+      sp.scale.set(rs.s * scaleUnit);
+      this.decorGroup.addChild(sp);
+    }
+
+    // Subtle deep-water vignette veil over center for jewel-like koi contrast
+    const centerVeil = new Graphics();
+    centerVeil.rect(0, 0, w, h).fill({ color: 0x052e38, alpha: 0.12 });
+    this.decorGroup.addChild(centerVeil);
+    void this.usingAtlas;
   }
 
   private paintRiverbed(

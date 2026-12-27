@@ -1,6 +1,7 @@
 import { Texture } from 'pixi.js';
 import type { KoiGenome } from '../types';
 import { clamp, createRng, hexToCss, lerp, lerpColor } from '../utils/random';
+import { zenGardenAtlas } from '../assets/ZenGardenAtlas';
 
 export const KOI_NUM_SEGMENTS = 14;
 
@@ -25,8 +26,16 @@ interface CacheEntry {
 
 const textureCache = new Map<string, CacheEntry>();
 
+export function clearKoiBodyTextureCache(): void {
+  for (const entry of textureCache.values()) {
+    entry.texture.destroy(true);
+  }
+  textureCache.clear();
+}
+
 export function getKoiGenomeCacheKey(genome: KoiGenome): string {
   return [
+    zenGardenAtlas.isLoaded() ? 'atlas' : 'proc',
     genome.patternType,
     genome.baseColor.toString(16),
     genome.secondaryColor.toString(16),
@@ -95,7 +104,6 @@ function buildBodyPath(
   ctx.beginPath();
   ctx.moveTo(snoutX, cy);
 
-  // Smooth rounded snout into upper flank
   ctx.quadraticCurveTo(startX - 4, cy - segToHW(0) * 0.96, segToX(0), cy - segToHW(0));
   for (let i = 1; i < KOI_NUM_SEGMENTS; i++) {
     const px = segToX(i - 1);
@@ -107,7 +115,6 @@ function buildBodyPath(
   ctx.lineTo(segToX(KOI_NUM_SEGMENTS - 1), cy - segToHW(KOI_NUM_SEGMENTS - 1));
   ctx.lineTo(segToX(KOI_NUM_SEGMENTS - 1), cy + segToHW(KOI_NUM_SEGMENTS - 1));
 
-  // Lower flank back to snout
   for (let i = KOI_NUM_SEGMENTS - 2; i >= 0; i--) {
     const px = segToX(i + 1);
     const py = cy + segToHW(i + 1);
@@ -120,6 +127,29 @@ function buildBodyPath(
   ctx.closePath();
 
   return { snoutX, cy, maxHW, segToX, segToHW };
+}
+
+function paintTintedMask(
+  ctx: CanvasRenderingContext2D,
+  mask: { img: HTMLImageElement; x: number; y: number; w: number; h: number },
+  colorHex: number,
+  alpha: number,
+): void {
+  const tmp = document.createElement('canvas');
+  tmp.width = TEX_W;
+  tmp.height = TEX_H;
+  const tctx = tmp.getContext('2d');
+  if (!tctx) return;
+
+  tctx.drawImage(mask.img, mask.x, mask.y, mask.w, mask.h, 0, 0, TEX_W, TEX_H);
+  tctx.globalCompositeOperation = 'source-in';
+  tctx.fillStyle = hexToCss(colorHex);
+  tctx.fillRect(0, 0, TEX_W, TEX_H);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(tmp, 0, 0);
+  ctx.restore();
 }
 
 function paintKoiBodyTexture(
@@ -138,7 +168,10 @@ function paintKoiBodyTexture(
   ctx.fillStyle = hexToCss(genome.baseColor);
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Organic breed markings cleanly clipped to the koi silhouette
+  // 2. Organic breed markings: prefer ART-05 masks.png variant 1-3 stable by spotSeed
+  const maskVariant = (Math.abs(genome.spotSeed) % 3) + 1;
+  const maskFrame = zenGardenAtlas.getMaskFrame(`${genome.patternType}-${maskVariant}`);
+
   const drawOrganicPatch = (
     segIdx: number,
     lateralFrac: number,
@@ -171,7 +204,25 @@ function paintKoiBodyTexture(
     ctx.restore();
   };
 
-  switch (genome.patternType) {
+  if (maskFrame && genome.patternType !== 'tancho') {
+    if (maskFrame.usage === 'pigment') {
+      paintTintedMask(ctx, maskFrame, genome.secondaryColor, 0.96);
+    } else {
+      paintTintedMask(ctx, maskFrame, genome.secondaryColor, 0.45 + genome.metallicSheen * 0.35);
+    }
+    // Preserve multi-color accent spots for sanke/showa/asagi
+    if (genome.patternType === 'sanke') {
+      for (let i = 0; i < 4; i++) {
+        drawOrganicPatch(1.6 + rng() * 9.2, (rng() - 0.5) * 0.72, 9 + rng() * 7, maxHW * (0.28 + rng() * 0.16), genome.accentColor, 0.95);
+      }
+    } else if (genome.patternType === 'showa') {
+      for (let i = 0; i < 3; i++) {
+        drawOrganicPatch(2.2 + rng() * 7.8, (rng() - 0.5) * 0.5, 13 + rng() * 9, maxHW * (0.44 + rng() * 0.22), genome.accentColor, 0.94);
+      }
+    } else if (genome.patternType === 'asagi') {
+      drawOrganicPatch(4.4, 0, 48, maxHW * 0.44, genome.accentColor, 0.42);
+    }
+  } else switch (genome.patternType) {
     case 'tancho': {
       // Iconic crisp circular vermilion dot strictly centered on forehead (never bleeding into eyes)
       const tx = segToX(1.6);

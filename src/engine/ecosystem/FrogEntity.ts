@@ -1,17 +1,23 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import type { LotusPadAnchor } from './LotusLayer';
 import { lerp } from '../utils/random';
+import { zenGardenAtlas, type AtlasFrameEntry } from '../assets/ZenGardenAtlas';
 
 type FrogState = 'sitting' | 'leaping' | 'swimming';
+const FROG_FRAME_IDS = ['frog-01', 'frog-02', 'frog-03', 'frog-04'] as const;
 
 /**
  * Interactive pond frog sitting on a lily pad.
  * Clicking a frog makes it leap into the water with a splash ripple,
  * swim briefly, and hop onto another lily pad.
+ * Uses ChatGPT's Zen Garden 1.0 `life.webp` (ART-07) sprites when loaded.
  */
 export class FrogEntity {
   readonly container = new Container();
+  private shadow = new Graphics();
   private body = new Graphics();
+  private bodySprite: Sprite | null = null;
+  private spriteFrame: AtlasFrameEntry | null = null;
 
   state: FrogState = 'sitting';
   padId = -1;
@@ -29,13 +35,26 @@ export class FrogEntity {
   blinkTimer = 2 + Math.random() * 4;
   autoHopTimer = 14 + Math.random() * 14;
 
-  constructor(pad?: LotusPadAnchor) {
+  constructor(pad?: LotusPadAnchor, variantIndex = 0) {
     if (pad) {
       this.padId = pad.id;
       this.x = pad.x + Math.cos(this.angle) * pad.radius * 0.28;
       this.y = pad.y + Math.sin(this.angle) * pad.radius * 0.28;
     }
-    this.container.addChild(this.body);
+
+    const frame = zenGardenAtlas.getFrame(
+      FROG_FRAME_IDS[Math.abs(variantIndex) % FROG_FRAME_IDS.length],
+    );
+    if (frame) {
+      this.spriteFrame = frame;
+      this.container.addChild(this.shadow);
+      const sp = new Sprite(frame.texture);
+      sp.anchor.set(frame.anchor[0], frame.anchor[1]);
+      this.bodySprite = sp;
+      this.container.addChild(sp);
+    } else {
+      this.container.addChild(this.body);
+    }
   }
 
   containsPoint(px: number, py: number): boolean {
@@ -141,13 +160,33 @@ export class FrogEntity {
 
   private render(): void {
     const g = this.body;
-    g.clear();
-
     const arcScale =
       this.state === 'leaping' ? 1 + Math.sin(this.jumpProgress * Math.PI) * 0.45 : 1;
     const isSwimming = this.state === 'swimming';
     const isBlinking = this.blinkTimer <= 0;
 
+    if (this.bodySprite && this.spriteFrame) {
+      this.container.position.set(this.x, this.y);
+      // life.webp frogs face up (-Y); rotate +PI/2 to align with heading (+X)
+      this.container.rotation = this.angle + Math.PI / 2;
+      this.container.scale.set(arcScale);
+      this.container.alpha = isSwimming ? 0.88 : 1;
+
+      const sOff = this.state === 'leaping' ? 10 : 3;
+      this.shadow.clear();
+      this.shadow.ellipse(0, sOff, 11, 10).fill({ color: 0x051c16, alpha: 0.3 });
+
+      const baseScale = 28 / Math.max(1, this.spriteFrame.height);
+      const breath = this.state === 'sitting' ? Math.sin(this.breathPhase) * 0.045 : 0;
+      const leapStretch = this.state === 'leaping' ? 1.09 : 1;
+      this.bodySprite.scale.set(
+        baseScale * (1 + breath) / Math.sqrt(leapStretch),
+        baseScale * (1 - breath * 0.5) * leapStretch,
+      );
+      return;
+    }
+
+    g.clear();
     this.container.position.set(this.x, this.y);
     this.container.rotation = this.angle;
     this.container.scale.set(arcScale);
@@ -225,7 +264,7 @@ export class FrogManager {
     while (this.frogs.length < target) {
       const used = new Set(this.frogs.map((f) => f.padId));
       const pad = pads.find((p) => !used.has(p.id) && !p.hasFlower) ?? pads[this.frogs.length % Math.max(1, pads.length)];
-      const frog = new FrogEntity(pad);
+      const frog = new FrogEntity(pad, this.frogs.length);
       this.floatingLayer.addChild(frog.container);
       this.frogs.push(frog);
     }

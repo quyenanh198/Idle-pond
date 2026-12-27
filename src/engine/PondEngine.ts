@@ -26,7 +26,11 @@ import {
   isDebugHarnessEnabled,
   type DebugLayerToggles,
 } from './debug/benchmarkHarness';
-import { getCachedKoiTextureCount } from './koi/koiTexture';
+import {
+  clearKoiBodyTextureCache,
+  getCachedKoiTextureCount,
+} from './koi/koiTexture';
+import { zenGardenAtlas } from './assets/ZenGardenAtlas';
 import type {
   ActiveTool,
   KoiRecord,
@@ -147,6 +151,18 @@ export class PondEngine {
     this.app.canvas.style.width = '100%';
     this.app.canvas.style.height = '100%';
     container.appendChild(this.app.canvas);
+
+    // Load ChatGPT's Zen Garden 1.0 atlas pack; all layers fall back procedurally if unavailable
+    const atlasLoaded = await zenGardenAtlas.load();
+    if (this.destroyed) {
+      this.app.destroy(true, { children: true });
+      return;
+    }
+    if (atlasLoaded) {
+      clearKoiBodyTextureCache();
+      this.lotusLayer.rebuildForAtlas();
+      this.shorelineLayer.rebuildForAtlas();
+    }
 
     this.submergedContainer.addChild(
       this.riverbedLayerObj.container,
