@@ -21,6 +21,12 @@ import { ButterflyManager } from './ecosystem/ButterflyEntity';
 import { FoodManager } from './ecosystem/FoodManager';
 import { WeatherLayer } from './ecosystem/WeatherLayer';
 import { ShorelineLayer } from './ecosystem/ShorelineLayer';
+import {
+  FrameMetricsTracker,
+  isDebugHarnessEnabled,
+  type DebugLayerToggles,
+} from './debug/benchmarkHarness';
+import { getCachedKoiTextureCount } from './koi/koiTexture';
 import type {
   ActiveTool,
   KoiRecord,
@@ -36,6 +42,7 @@ export interface PondEngineCallbacks {
   onPassiveDew?: (koiId: string, x: number, y: number) => number;
   onWaterPlop?: (strength: number) => void;
   onFrogSplash?: () => void;
+  onDebugHudToggle?: (visible: boolean) => void;
 }
 
 /**
@@ -49,6 +56,8 @@ export class PondEngine {
   readonly submergedContainer = new Container();
   private refractionFilter: Filter | null = null;
   private elapsedTime = 0;
+  private wakesEnabled = true;
+  private metricsTracker: FrameMetricsTracker | null = null;
 
   // 8 ordered rendering layers (bottom -> top)
   readonly riverbedLayerObj = new RiverbedLayer();
@@ -195,6 +204,42 @@ export class PondEngine {
 
     this.app.ticker.add(this.update, this);
     this.initialized = true;
+
+    if (isDebugHarnessEnabled()) {
+      this.metricsTracker = new FrameMetricsTracker();
+      window.__IDLE_POND_DEBUG__ = {
+        getMetrics: () =>
+          this.metricsTracker!.getSnapshot(this.koiManager.countHeadOverlaps()),
+        resetMetrics: () => this.metricsTracker?.reset(),
+        getHeadOverlaps: () => this.koiManager.countHeadOverlaps(),
+        getCachedTextures: () => getCachedKoiTextureCount(),
+        setLayers: (patch: Partial<DebugLayerToggles>) => {
+          if (patch.riverbed !== undefined) {
+            this.riverbedLayerObj.container.visible = patch.riverbed;
+          }
+          if (patch.caustics !== undefined) {
+            this.causticsLayerObj.container.visible = patch.caustics;
+          }
+          if (patch.refraction !== undefined) {
+            this.submergedContainer.filters =
+              patch.refraction && this.refractionFilter
+                ? [this.refractionFilter]
+                : [];
+          }
+          if (patch.wakes !== undefined) {
+            this.wakesEnabled = patch.wakes;
+          }
+          if (patch.hud !== undefined) {
+            this.callbacks.onDebugHudToggle?.(patch.hud);
+          }
+        },
+        setKoiRenderer: (mode) => {
+          if (graphicsConfig.koiRenderer === mode) return;
+          graphicsConfig.koiRenderer = mode;
+          this.koiManager.rebuildAll();
+        },
+      };
+    }
   }
 
   setActiveTool(tool: ActiveTool): void {
@@ -365,6 +410,7 @@ export class PondEngine {
   }
 
   private update(): void {
+    this.metricsTracker?.recordNow();
     const rawDt = Math.min(0.05, this.app.ticker.deltaMS / 1000);
     const dt = rawDt * this.timeScale;
 
@@ -385,7 +431,9 @@ export class PondEngine {
           }
         },
         (wx, wy, wAngle, wSize) => {
-          this.waterSurfaceLayerObj.spawnWake(wx, wy, wAngle, wSize);
+          if (this.wakesEnabled) {
+            this.waterSurfaceLayerObj.spawnWake(wx, wy, wAngle, wSize);
+          }
         },
       );
       this.turtleManager.update(dt, foodTargets);
@@ -451,6 +499,10 @@ export class PondEngine {
 
   destroy(): void {
     this.destroyed = true;
+    if (this.metricsTracker) {
+      this.metricsTracker = null;
+      delete window.__IDLE_POND_DEBUG__;
+    }
     if (this.resizeTimer !== null) {
       window.clearTimeout(this.resizeTimer);
       this.resizeTimer = null;

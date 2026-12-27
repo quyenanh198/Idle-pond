@@ -7,6 +7,10 @@ import {
 } from './engine/config/graphicsConfig';
 import { SoundscapeEngine } from './audio/SoundscapeEngine';
 import { usePondStore } from './store/usePondStore';
+import {
+  buildFixture,
+  getActiveFixtureId,
+} from './engine/debug/benchmarkHarness';
 import { TopBar } from './components/TopBar';
 import { BottomDock } from './components/BottomDock';
 import { KoiInspectDrawer } from './components/KoiInspectDrawer';
@@ -23,9 +27,16 @@ export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<PondEngine | null>(null);
   const audioRef = useRef<SoundscapeEngine | null>(null);
+  const fixtureRef = useRef(
+    (() => {
+      const id = getActiveFixtureId();
+      return id ? buildFixture(id) : null;
+    })(),
+  );
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>(
     graphicsConfig.qualityPreset,
   );
+  const [debugHudVisible, setDebugHudVisible] = useState(true);
 
   const koiList = usePondStore((s) => s.koiList);
   const decor = usePondStore((s) => s.decor);
@@ -86,15 +97,35 @@ export default function App() {
         soundscape.unlock();
         soundscape.playFrogSplash();
       },
+      onDebugHudToggle: (visible) => {
+        setDebugHudVisible(visible);
+      },
     });
 
     void engine.init(container).then(() => {
-      const s = usePondStore.getState();
-      engine.syncKoi(s.koiList);
-      engine.setDecorCounts(s.decor);
-      engine.setTimeOfDay(s.timeOfDay);
-      engine.setWeather(s.weather);
-      engine.setActiveTool(s.activeTool);
+      const fixture = fixtureRef.current;
+      if (fixture) {
+        engine.syncKoi(fixture.koiList);
+        engine.setDecorCounts(fixture.decor);
+        engine.setTimeOfDay(fixture.timeOfDay);
+        engine.setWeather(fixture.weather);
+        engine.setActiveTool('ripple');
+        if (fixture.foodDrops) {
+          for (const drop of fixture.foodDrops) {
+            engine.foodManager.dropPellet(
+              drop.nx * window.innerWidth,
+              drop.ny * window.innerHeight,
+            );
+          }
+        }
+      } else {
+        const s = usePondStore.getState();
+        engine.syncKoi(s.koiList);
+        engine.setDecorCounts(s.decor);
+        engine.setTimeOfDay(s.timeOfDay);
+        engine.setWeather(s.weather);
+        engine.setActiveTool(s.activeTool);
+      }
     });
 
     return () => {
@@ -106,8 +137,9 @@ export default function App() {
     };
   }, []);
 
-  // Sync store -> engine
+  // Sync store -> engine (skipped when deterministic ?fixture= mode is active)
   useEffect(() => {
+    if (fixtureRef.current) return;
     const engine = engineRef.current;
     if (!engine) return;
     const flashIds = lastHatchedKoiId ? new Set([lastHatchedKoiId]) : undefined;
@@ -119,6 +151,7 @@ export default function App() {
   }, [koiList, lastHatchedKoiId, clearLastHatched]);
 
   useEffect(() => {
+    if (fixtureRef.current) return;
     engineRef.current?.setDecorCounts(decor);
   }, [decor]);
 
@@ -127,14 +160,17 @@ export default function App() {
   }, [selectedKoiId]);
 
   useEffect(() => {
+    if (fixtureRef.current) return;
     engineRef.current?.setActiveTool(activeTool);
   }, [activeTool]);
 
   useEffect(() => {
+    if (fixtureRef.current) return;
     engineRef.current?.setTimeOfDay(timeOfDay);
   }, [timeOfDay]);
 
   useEffect(() => {
+    if (fixtureRef.current) return;
     engineRef.current?.setWeather(weather);
     audioRef.current?.setWeather(weather);
   }, [weather]);
@@ -170,7 +206,7 @@ export default function App() {
         }`}
       />
 
-      {!photoMode && !zenMode && (
+      {!photoMode && !zenMode && debugHudVisible && (
         <>
           <TopBar />
           <KoiInspectDrawer />
@@ -186,7 +222,7 @@ export default function App() {
         </>
       )}
 
-      {!photoMode && zenMode && (
+      {!photoMode && zenMode && debugHudVisible && (
         <button
           type="button"
           onClick={toggleZenMode}
