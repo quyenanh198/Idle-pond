@@ -5,8 +5,11 @@ import {
   getGrowthLabel,
   getGrowthStage,
   KOI_BREEDS,
+  koiScore,
+  qualityParts,
   RARITY_META,
 } from '../engine/koi/koiGenetics';
+import { hiddenGenes, LOCUS_LABEL, varietyName } from '../engine/koi/koiVarieties';
 import { KoiSwatch } from './KoiSwatch';
 
 export function KoiInspectDrawer() {
@@ -32,6 +35,7 @@ export function KoiInspectDrawer() {
 
   const breed = KOI_BREEDS[koi.genome.patternType];
   const rarity = RARITY_META[koi.genome.rarity];
+  const hidden = hiddenGenes(koi.genome.genes);
   const isAdult = getGrowthStage(koi.growth) === 'adult';
   const pct = Math.round(koi.growth * 100);
 
@@ -92,7 +96,7 @@ export function KoiInspectDrawer() {
               </div>
             )}
             <p className="text-xs text-stone-300/90 truncate">
-              {breed.label} · <span className="opacity-75">{breed.jpName}</span>
+              {varietyName(koi.genome)} · <span className="opacity-75">{breed.jpName}</span>
             </p>
           </div>
         </div>
@@ -133,20 +137,27 @@ export function KoiInspectDrawer() {
         </div>
       </div>
 
-      {/* Traits */}
-      <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-stone-200/90">
-        <div className="rounded-xl bg-white/5 border border-white/10 px-2.5 py-1.5">
-          <div className="text-[11px] text-stone-400">Ánh kim</div>
-          <div className="font-medium tabular-nums">
-            {Math.round(koi.genome.metallicSheen * 100)}%
-          </div>
+      {/* Show qualities */}
+      <div className="mt-3 rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs text-stone-200">
+        <div className="flex items-center justify-between font-medium">
+          <span>Điểm đẹp</span>
+          <span className="text-sm text-amber-100 tabular-nums">{koiScore(koi.genome)}</span>
         </div>
-        <div className="rounded-xl bg-white/5 border border-white/10 px-2.5 py-1.5">
-          <div className="text-[11px] text-stone-400">Độ dài vây</div>
-          <div className="font-medium tabular-nums">
-            {Math.round(koi.genome.finLength * 100)}%
-          </div>
+        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1">
+          {qualityParts(koi.genome).map((part) => (
+            <div key={part.label} className="flex items-center gap-1.5">
+              <span className="w-15 shrink-0 text-[11px] text-stone-300">{part.label}</span>
+              <div className="h-1 flex-1 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-full rounded-full bg-amber-200" style={{ width: `${Math.round(part.value * 100)}%` }} />
+              </div>
+            </div>
+          ))}
         </div>
+        {hidden.length > 0 && (
+          <p className="mt-1.5 text-[11px] text-stone-300">
+            Gen ẩn: {hidden.map((l) => LOCUS_LABEL[l].toLowerCase()).join(', ')}
+          </p>
+        )}
       </div>
 
       <button

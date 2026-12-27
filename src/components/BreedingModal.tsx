@@ -4,15 +4,20 @@ import { SHOP_LIMITS, SHOP_PRICES, usePondStore } from '../store/usePondStore';
 import {
   getGrowthStage,
   KOI_BREEDS,
+  koiScore,
   RARITY_META,
 } from '../engine/koi/koiGenetics';
-import { breedKoi, previewBreedingOdds } from '../engine/koi/koiBreeding';
-import type { KoiRecord } from '../engine/types';
+import { CLUTCH_SIZE, previewBreedingOdds } from '../engine/koi/koiBreeding';
+import { hiddenGenes, LOCUS_LABEL, varietyName } from '../engine/koi/koiVarieties';
 import { KoiSwatch } from './KoiSwatch';
 
 interface BreedingModalProps {
-  onBreedSuccess?: (child: KoiRecord) => void;
+  onBreedSuccess?: () => void;
 }
+
+const SHOWN_ODDS = 7;
+
+const percent = (p: number) => (p < 0.01 ? '<1%' : `${Math.round(p * 100)}%`);
 
 export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
   const activeModal = usePondStore((s) => s.activeModal);
@@ -23,11 +28,12 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
 
   const setActiveModal = usePondStore((s) => s.setActiveModal);
   const setParentSlot = usePondStore((s) => s.setParentSlot);
-  const addDew = usePondStore((s) => s.addDew);
-  const addKoiRecord = usePondStore((s) => s.addKoiRecord);
+  const clutch = usePondStore((s) => s.clutch);
+  const koiDex = usePondStore((s) => s.koiDex);
+  const layClutch = usePondStore((s) => s.layClutch);
+  const keepFry = usePondStore((s) => s.keepFry);
 
   const [pickingSlot, setPickingSlot] = useState<'A' | 'B' | null>(null);
-  const [hatchedChild, setHatchedChild] = useState<KoiRecord | null>(null);
 
   const adults = useMemo(
     () => koiList.filter((k) => getGrowthStage(k.growth) === 'adult'),
@@ -40,8 +46,8 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
     adults.find((k) => k.id !== parentA?.id) ??
     null;
 
-  const odds = useMemo(() => {
-    if (!parentA || !parentB) return [];
+  const forecast = useMemo(() => {
+    if (!parentA || !parentB) return null;
     return previewBreedingOdds(parentA, parentB);
   }, [parentA, parentB]);
 
@@ -51,13 +57,10 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
   const canBreed =
     Boolean(parentA && parentB) && !isFull && dewDrops >= SHOP_PRICES.breed;
 
+  const bestScore = Math.max(0, ...clutch.map((k) => koiScore(k.genome)));
+
   const handleBreed = () => {
-    if (!parentA || !parentB || !canBreed) return;
-    addDew(-SHOP_PRICES.breed);
-    const child = breedKoi(parentA, parentB);
-    addKoiRecord(child);
-    setHatchedChild(child);
-    onBreedSuccess?.(child);
+    if (parentA && parentB && layClutch(parentA, parentB)) onBreedSuccess?.();
   };
 
   return (
@@ -76,7 +79,6 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
             <button
               type="button"
               onClick={() => {
-                setHatchedChild(null);
                 setPickingSlot(null);
                 setActiveModal(null);
               }}
@@ -87,7 +89,48 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
           </div>
         </div>
 
-        {adults.length < 2 ? (
+        {clutch.length > 0 ? (
+          <div className="mt-4 overflow-y-auto pond-scroll pr-1">
+            <p className="text-sm text-stone-200">
+              Trứng đã nở! Chọn <strong>một bé</strong> để nuôi, các bé còn lại sẽ được thả về suối.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              {clutch.map((k) => {
+                const score = koiScore(k.genome);
+                const rarity = RARITY_META[k.genome.rarity];
+                return (
+                  <button
+                    key={k.id}
+                    type="button"
+                    disabled={isFull}
+                    onClick={() => {
+                      keepFry(k.id);
+                      onBreedSuccess?.();
+                    }}
+                    className={`flex flex-col items-center rounded-2xl border p-3 text-center transition ${
+                      isFull ? 'opacity-50 cursor-not-allowed' : 'hover:bg-white/15 cursor-pointer'
+                    } ${score === bestScore ? 'bg-amber-300/15 border-amber-200/45' : 'bg-white/5 border-white/10'}`}
+                  >
+                    <KoiSwatch genome={k.genome} className="w-full max-w-36 h-auto" />
+                    <span className="mt-1.5 text-sm font-semibold leading-tight">{varietyName(k.genome)}</span>
+                    <span className="mt-1 text-xs text-stone-200 tabular-nums">Điểm đẹp {score}</span>
+                    <span className="mt-1.5 flex flex-wrap justify-center gap-1 text-[11px]">
+                      <span className={`rounded-full border px-1.5 py-0.5 ${rarity.badgeBg} ${rarity.colorClass}`}>
+                        {rarity.label}
+                      </span>
+                      {!koiDex.includes(k.genome.patternType) && (
+                        <span className="rounded-full border border-amber-200/50 bg-amber-300/25 px-1.5 py-0.5 text-amber-50">
+                          Giống mới
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {isFull && <p className="mt-3 text-xs text-amber-100">Hồ đã đầy, chưa thể nhận thêm cá.</p>}
+          </div>
+        ) : adults.length < 2 ? (
           <div className="py-10 text-center text-sm text-stone-300">
             Cần ít nhất <strong>2 chú cá koi trưởng thành</strong> để bắt đầu lai tạo. Hãy cho cá ăn để chúng lớn nhanh hơn nhé!
           </div>
@@ -108,13 +151,17 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
                   <span className="text-[11px] text-stone-300 mb-1">
                     Cá Bố / Mẹ 1
                   </span>
-                  <KoiSwatch genome={parentA.genome} className="w-16 h-8" />
+                  <KoiSwatch genome={parentA.genome} className="w-24 h-auto" />
                   <span className="text-sm font-semibold mt-1 truncate max-w-full">
                     {parentA.name}
                   </span>
-                  <span className="text-[11px] text-stone-300/80">
-                    {KOI_BREEDS[parentA.genome.patternType].label}
-                  </span>
+                  <span className="text-[11px] text-stone-300/80">{varietyName(parentA.genome)}</span>
+                  <span className="text-[11px] text-stone-200 tabular-nums">Điểm đẹp {koiScore(parentA.genome)}</span>
+                  {hiddenGenes(parentA.genome.genes).length > 0 && (
+                    <span className="mt-0.5 text-[11px] text-amber-100/90">
+                      Gen ẩn: {hiddenGenes(parentA.genome.genes).map((l) => LOCUS_LABEL[l].toLowerCase()).join(', ')}
+                    </span>
+                  )}
                 </button>
               )}
 
@@ -135,13 +182,17 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
                   <span className="text-[11px] text-stone-300 mb-1">
                     Cá Bố / Mẹ 2
                   </span>
-                  <KoiSwatch genome={parentB.genome} className="w-16 h-8" />
+                  <KoiSwatch genome={parentB.genome} className="w-24 h-auto" />
                   <span className="text-sm font-semibold mt-1 truncate max-w-full">
                     {parentB.name}
                   </span>
-                  <span className="text-[11px] text-stone-300/80">
-                    {KOI_BREEDS[parentB.genome.patternType].label}
-                  </span>
+                  <span className="text-[11px] text-stone-300/80">{varietyName(parentB.genome)}</span>
+                  <span className="text-[11px] text-stone-200 tabular-nums">Điểm đẹp {koiScore(parentB.genome)}</span>
+                  {hiddenGenes(parentB.genome.genes).length > 0 && (
+                    <span className="mt-0.5 text-[11px] text-amber-100/90">
+                      Gen ẩn: {hiddenGenes(parentB.genome.genes).map((l) => LOCUS_LABEL[l].toLowerCase()).join(', ')}
+                    </span>
+                  )}
                 </button>
               )}
             </div>
@@ -185,57 +236,44 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
             {/* Offspring odds */}
             <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5">
               <h3 className="text-xs font-medium text-stone-300 mb-2.5">
-                Xác suất giống cá con dự kiến
+                Khả năng ra giống của mỗi bé
               </h3>
               <div className="space-y-2">
-                {odds.map((o) => {
+                {forecast?.varieties.slice(0, SHOWN_ODDS).map((o) => {
                   const info = KOI_BREEDS[o.type];
                   const rarity = RARITY_META[info.baseRarity];
                   return (
                     <div key={o.type} className="flex items-center gap-2 text-xs">
-                      <span className="w-28 truncate font-medium text-stone-100">
-                        {info.label}
-                      </span>
+                      <span className="w-32 font-medium text-stone-100">{info.label}</span>
                       <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
-                            o.isMutation
-                              ? 'bg-gradient-to-r from-amber-300 to-rose-300'
-                              : 'bg-gradient-to-r from-teal-300 to-cyan-300'
+                            koiDex.includes(o.type)
+                              ? 'bg-gradient-to-r from-teal-300 to-cyan-300'
+                              : 'bg-gradient-to-r from-amber-300 to-rose-300'
                           }`}
-                          style={{ width: `${o.chance}%` }}
+                          style={{ width: `${o.chance * 100}%` }}
                         />
                       </div>
-                      <span className="w-9 text-right tabular-nums text-stone-200">
-                        {o.chance}%
-                      </span>
+                      <span className="w-9 text-right tabular-nums text-stone-200">{percent(o.chance)}</span>
                       <span
                         className={`hidden sm:inline rounded-full border px-1.5 py-0.5 text-[10px] ${rarity.badgeBg} ${rarity.colorClass}`}
                       >
-                        {o.isMutation ? 'Đột biến' : rarity.label}
+                        {koiDex.includes(o.type) ? rarity.label : 'Chưa có'}
                       </span>
                     </div>
                   );
                 })}
               </div>
+              {forecast && (
+                <p className="mt-2.5 text-[11px] leading-relaxed text-stone-300">
+                  {forecast.varieties.length > SHOWN_ODDS && `Và ${forecast.varieties.length - SHOWN_ODDS} giống khác. `}
+                  {forecast.ginrin > 0 && `Vảy bạc Ginrin ${percent(forecast.ginrin)}. `}
+                  {forecast.doitsu > 0 && `Da trơn Doitsu ${percent(forecast.doitsu)}. `}
+                  Sắc màu, viền và dáng theo trung bình của bố mẹ, nên chọn cặp điểm cao để đời sau đẹp hơn.
+                </p>
+              )}
             </div>
-
-            {/* Newly hatched celebration banner */}
-            {hatchedChild && (
-              <div className="flex items-center gap-3 rounded-2xl bg-amber-300/15 border border-amber-200/40 p-3">
-                <KoiSwatch genome={hatchedChild.genome} className="w-16 h-8 shrink-0" />
-                <div className="min-w-0 text-xs">
-                  <div className="text-amber-100 font-semibold flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Chào đón bé {hatchedChild.name}!
-                  </div>
-                  <div className="text-stone-200/90 mt-0.5">
-                    Giống: <strong>{KOI_BREEDS[hatchedChild.genome.patternType].label}</strong> ·{' '}
-                    {RARITY_META[hatchedChild.genome.rarity].label}
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Action button */}
             <button
@@ -253,7 +291,7 @@ export function BreedingModal({ onBreedSuccess }: BreedingModalProps) {
               ) : (
                 <>
                   <Dna className="w-4 h-4" />
-                  <span>Ấp Trứng Lai Tạo</span>
+                  <span>Ấp {CLUTCH_SIZE} trứng, chọn 1 bé</span>
                   <span className="flex items-center gap-1 text-cyan-100 tabular-nums">
                     <Droplets className="w-3.5 h-3.5" />
                     {SHOP_PRICES.breed}

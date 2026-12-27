@@ -17,7 +17,7 @@ export const QUALITY_PRESETS: Record<
   Omit<GraphicsConfig, 'qualityPreset'>
 > = {
   eco: {
-    koiRenderer: 'graphics',
+    koiRenderer: 'mesh', // cheaper than redrawing outlines, and the only one that shows every variety
     refractionPx: 0,
     maxDpr: 1,
     enableRefraction: false,
