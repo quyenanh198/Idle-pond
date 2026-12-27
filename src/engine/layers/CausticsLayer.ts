@@ -1,5 +1,6 @@
 import { Container, Filter, GlProgram, Sprite, Texture } from 'pixi.js';
 import type { TimeOfDay } from '../types';
+import { SHALLOW_ZONES } from '../layout/pondLayout';
 import { lerp } from '../utils/random';
 
 const CAUSTICS_VERTEX = `
@@ -33,6 +34,7 @@ precision highp float;
 in vec2 vTextureCoord;
 out vec4 finalColor;
 
+uniform sampler2D uShallowMask;
 uniform float uTime;
 uniform vec2 uResolution;
 uniform vec3 uColor;
@@ -86,16 +88,11 @@ void main(void) {
   float c2 = voronoiCaustic(driftB, uTime * 0.56 + 1.9);
   float caustic = clamp(c1 * 0.65 + c2 * 0.52, 0.0, 1.0);
 
-  // Tightly hug the sunlit top-right and bottom-left rocky shallows
-  // Spec-compliant GLSL smoothstep (edge0 < edge1)
-  float dTR = length((vTextureCoord - vec2(0.92, 0.1)) * vec2(1.0, 1.3));
-  float dBL = length((vTextureCoord - vec2(0.09, 0.9)) * vec2(1.0, 1.3));
-  float maskTR = 1.0 - smoothstep(0.05, 0.42, dTR);
-  float maskBL = 1.0 - smoothstep(0.05, 0.4, dBL);
-  float shallowBoost = clamp(maskTR * 1.15 + maskBL * 1.15, 0.0, 1.1);
+  // Sample shared shallow-zone mask generated from SHALLOW_ZONES (excluding dry rocks)
+  float shallowBoost = texture(uShallowMask, clamp(vTextureCoord, 0.0, 1.0)).r;
 
-  // Keep deep center very serene so koi colors pop vividly
-  float strength = mix(0.03, 0.92, shallowBoost);
+  // Keep deep center very serene so koi colors pop vividly (G3.2 target <= 40% of shallows)
+  float strength = mix(0.03, 0.94, shallowBoost);
   vec3 tint = mix(uColor, uShallowColor, shallowBoost * 0.85);
 
   float light = caustic * strength * uIntensity;
@@ -133,12 +130,14 @@ const TIME_PRESETS: Record<TimeOfDay, CausticsPreset> = {
 };
 
 /**
- * Layer 1 — Bright sunlit Voronoi caustics concentrated in the rocky shallows.
+ * Layer 1 — Bright sunlit Voronoi caustics driven by the shared 7 SHALLOW_ZONES
+ * mask from pondLayout.ts, excluding dry corner rock footprints.
  */
 export class CausticsLayer {
   readonly container = new Container();
   private sprite: Sprite;
   private filter: Filter | null = null;
+  private shallowMaskTexture: Texture | null = null;
   private elapsed = 0;
   private width = 1280;
   private height = 720;
@@ -154,6 +153,8 @@ export class CausticsLayer {
     this.sprite.blendMode = 'add';
     this.container.addChild(this.sprite);
 
+    this.shallowMaskTexture = this.buildShallowMaskTexture(this.width, this.height);
+
     try {
       const glProgram = GlProgram.from({
         vertex: CAUSTICS_VERTEX,
@@ -162,6 +163,7 @@ export class CausticsLayer {
       this.filter = new Filter({
         glProgram,
         resources: {
+          uShallowMask: this.shallowMaskTexture.source,
           causticsUniforms: {
             uTime: { value: 0, type: 'f32' },
             uResolution: { value: new Float32Array([1280, 720]), type: 'vec2<f32>' },
@@ -186,6 +188,68 @@ export class CausticsLayer {
     }
   }
 
+  /**
+   * Renders the 7 shared SHALLOW_ZONES from pondLayout.ts onto a compact luminance mask
+   * and subtracts dry boulder crowns so caustics stay strictly over submerged water.
+   */
+  private buildShallowMaskTexture(w: number, h: number): Texture {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.globalCompositeOperation = 'lighter';
+      const maxDim = Math.max(w, h);
+      for (const zone of SHALLOW_ZONES) {
+        const cx = zone.nx * size;
+        const cy = zone.ny * size;
+        const rx = (maxDim * zone.radiusRatio * 0.92) / w * size;
+        const ry = (maxDim * zone.radiusRatio * 0.92) / h * size;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, ry / Math.max(1, rx));
+        const g = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+        const peak = Math.round(Math.min(255, zone.intensity * 215));
+        g.addColorStop(0, `rgb(${peak},${peak},${peak})`);
+        g.addColorStop(0.45, `rgb(${Math.round(peak * 0.55)},${Math.round(peak * 0.55)},${Math.round(peak * 0.55)})`);
+        g.addColorStop(1, 'rgb(0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Subtract dry rock footprints matching RiverbedLayer corner boulder positions
+      ctx.globalCompositeOperation = 'source-over';
+      const dryRocks = [
+        { nx: 0.47, ny: 0.0, rx: 0.09, ry: 0.065 },
+        { nx: 0.07, ny: 0.87, rx: 0.1, ry: 0.09 },
+        { nx: 0.98, ny: 0.19, rx: 0.07, ry: 0.08 },
+        { nx: 0.88, ny: 0.98, rx: 0.1, ry: 0.07 },
+      ];
+      for (const rock of dryRocks) {
+        ctx.save();
+        ctx.translate(rock.nx * size, rock.ny * size);
+        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, Math.max(rock.rx, rock.ry) * size);
+        g.addColorStop(0, 'rgba(0,0,0,0.92)');
+        g.addColorStop(0.65, 'rgba(0,0,0,0.65)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rock.rx * size, rock.ry * size, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    return Texture.from(canvas);
+  }
+
   setTimeOfDay(timeOfDay: TimeOfDay): void {
     this.targetPreset = TIME_PRESETS[timeOfDay];
   }
@@ -196,12 +260,18 @@ export class CausticsLayer {
     this.sprite.width = this.width;
     this.sprite.height = this.height;
 
+    const newMask = this.buildShallowMaskTexture(this.width, this.height);
     if (this.filter) {
       const res = this.filter.resources.causticsUniforms.uniforms
         .uResolution as Float32Array;
       res[0] = this.width;
       res[1] = this.height;
+      this.filter.resources.uShallowMask = newMask.source;
     }
+    if (this.shallowMaskTexture) {
+      this.shallowMaskTexture.destroy(true);
+    }
+    this.shallowMaskTexture = newMask;
   }
 
   update(dt: number): void {
@@ -241,6 +311,10 @@ export class CausticsLayer {
     if (this.filter) {
       this.filter.destroy();
       this.filter = null;
+    }
+    if (this.shallowMaskTexture) {
+      this.shallowMaskTexture.destroy(true);
+      this.shallowMaskTexture = null;
     }
     this.container.destroy({ children: true });
   }
