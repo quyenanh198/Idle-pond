@@ -15,6 +15,9 @@ export function widthAt(s: number): number {
   return lerp(KOI_WIDTH_PROFILE[i], KOI_WIDTH_PROFILE[i + 1], c - i);
 }
 
+/** Size on screen for a given growth; 1.14 at growth 1. */
+export const koiScale = (growth: number): number => 0.58 + growth * 0.56;
+
 export interface KoiLook {
   ground: number;
   hi: number;

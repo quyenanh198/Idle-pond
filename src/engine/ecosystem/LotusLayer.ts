@@ -61,16 +61,20 @@ const FLOWER_FRAME_MAP: Record<'pink' | 'white' | 'blush' | 'bud', string[]> = {
  */
 export class LotusLayer {
   private shadowLayer: Container;
-  private floatingLayer: Container;
+  private padLayer: Container;
+  /** Above every pad, so no pad lies over another's flower. */
+  private bloomLayer: Container;
+  private onBank: ((x: number, y: number) => boolean) | null = null;
   private pads: LotusPadItem[] = [];
   private targetCount = 12;
   private width = 1280;
   private height = 720;
   private elapsed = 0;
 
-  constructor(shadowLayer: Container, floatingLayer: Container) {
+  constructor(shadowLayer: Container, padLayer: Container, bloomLayer: Container) {
     this.shadowLayer = shadowLayer;
-    this.floatingLayer = floatingLayer;
+    this.padLayer = padLayer;
+    this.bloomLayer = bloomLayer;
     this.setCount(this.targetCount);
   }
 
@@ -95,15 +99,76 @@ export class LotusLayer {
         : pad.normY;
       pad.baseX = pad.normX * this.width;
       pad.baseY = targetNY * this.height;
-      pad.x = pad.baseX;
-      pad.y = pad.baseY;
-      pad.vx = 0;
-      pad.vy = 0;
       pad.responsiveScale = scaleFactor;
       pad.radius = pad.baseRadius * scaleFactor;
       pad.container.scale.set(pad.padBaseScale * scaleFactor);
       pad.shadow.scale.set(scaleFactor);
       pad.flowerGfx?.scale.set(pad.flowerBaseScale * pad.flowerScale * scaleFactor);
+    }
+    this.clearBanks();
+    for (const pad of this.pads) {
+      pad.x = pad.baseX;
+      pad.y = pad.baseY;
+      pad.vx = 0;
+      pad.vy = 0;
+    }
+  }
+
+  /** Keeps pads on open water when the background has banks of its own. They drift to their new places. */
+  avoidBanks(onBank: ((x: number, y: number) => boolean) | null): void {
+    this.onBank = onBank;
+    for (const pad of this.pads) this.moor(pad);
+    this.clearBanks();
+  }
+
+  /** Puts a pad's mooring back where the layout wants it. */
+  private moor(pad: LotusPadItem): void {
+    const portrait = this.width < this.height;
+    const ny = !portrait ? pad.normY : pad.normY < 0.5 ? Math.max(0.14, pad.normY) : Math.min(0.84, pad.normY);
+    pad.baseX = pad.normX * this.width;
+    pad.baseY = ny * this.height;
+  }
+
+  private clearBanks(): void {
+    const { onBank, pads } = this;
+    if (!onBank) return;
+    const covered = (pad: LotusPadItem) => {
+      let hits = onBank(pad.baseX, pad.baseY) ? 3 : 0;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        if (onBank(pad.baseX + Math.cos(a) * pad.radius * 0.9, pad.baseY + Math.sin(a) * pad.radius * 0.9)) hits++;
+      }
+      return hits / 13;
+    };
+    const moved = new Set<LotusPadItem>();
+    for (let step = 0; step < 160; step++) {
+      let busy = false;
+      for (const pad of pads) {
+        if (covered(pad) <= 0.16) continue;
+        const dx = this.width / 2 - pad.baseX;
+        const dy = this.height / 2 - pad.baseY;
+        const d = Math.hypot(dx, dy) || 1;
+        pad.baseX += (dx / d) * 4;
+        pad.baseY += (dy / d) * 4;
+        moved.add(pad);
+        busy = true;
+      }
+      for (const a of moved) {
+        for (const b of pads) {
+          const dx = a.baseX - b.baseX;
+          const dy = a.baseY - b.baseY;
+          const d = Math.hypot(dx, dy) || 1;
+          const gap = (a.radius + b.radius) * 0.92 - d;
+          if (a === b || gap <= 0) continue;
+          const push = Math.min(3, gap * 0.5);
+          a.baseX += (dx / d) * push;
+          a.baseY += (dy / d) * push;
+          busy = true;
+        }
+        a.baseX = Math.min(this.width - a.radius, Math.max(a.radius, a.baseX));
+        a.baseY = Math.min(this.height - a.radius, Math.max(a.radius, a.baseY));
+      }
+      if (!busy) break;
     }
   }
 
@@ -119,8 +184,8 @@ export class LotusLayer {
     while (this.pads.length > this.targetCount) {
       const removed = this.pads.pop()!;
       this.shadowLayer.removeChild(removed.shadow);
-      this.floatingLayer.removeChild(removed.container);
-      if (removed.flowerGfx) this.floatingLayer.removeChild(removed.flowerGfx);
+      this.padLayer.removeChild(removed.container);
+      if (removed.flowerGfx) this.bloomLayer.removeChild(removed.flowerGfx);
       removed.shadow.destroy();
       removed.container.destroy();
       removed.flowerGfx?.destroy();
@@ -194,8 +259,8 @@ export class LotusLayer {
       flowerDisplay?.scale.set(flowerBaseScale * scaleFactor);
 
       this.shadowLayer.addChild(shadow);
-      this.floatingLayer.addChild(padDisplay);
-      if (flowerDisplay) this.floatingLayer.addChild(flowerDisplay);
+      this.padLayer.addChild(padDisplay);
+      if (flowerDisplay) this.bloomLayer.addChild(flowerDisplay);
 
       this.pads.push({
         id: idx,
@@ -223,6 +288,7 @@ export class LotusLayer {
         flowerGfx: flowerDisplay,
       });
     }
+    this.clearBanks();
   }
 
   getPadAnchors(): LotusPadAnchor[] {

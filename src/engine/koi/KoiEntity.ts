@@ -3,7 +3,7 @@ import type { KoiGenome, KoiRecord } from '../types';
 import { angleDiff, clamp, lerp, lerpColor } from '../utils/random';
 import { graphicsConfig } from '../config/graphicsConfig';
 import { zenGardenAtlas } from '../assets/ZenGardenAtlas';
-import { layoutOf, lookOf, type Blob, type KoiLook } from './koiPattern';
+import { koiScale, layoutOf, lookOf, type Blob, type KoiLook } from './koiPattern';
 import { KOI_STRIDE, KOI_TURN_PER_BEAT, KoiFins, poseSpine, type FinRoot, type Swim } from './koiMotion';
 import {
   KOI_NUM_SEGMENTS,
@@ -48,9 +48,11 @@ export class KoiEntity {
   private readonly tailRoot: FinRoot = { x: 0, y: 0, tx: 1, ty: 0 };
   private readonly sideRoots: FinRoot[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, tx: 1, ty: 0 }));
   private readonly swim: Swim = { phase: 0, effort: 1, turn: 0 };
-  /** Seconds left of swimming, or of gliding. */
-  private gaitTimer = Math.random() * 2;
-  private gliding = false;
+  /** Seconds left of this way of moving. */
+  private gaitTimer = Math.random() * 4;
+  /** Swimming a few beats, gliding on, or hanging still in the water. */
+  private gait: 'swim' | 'glide' | 'rest' = 'swim';
+  private wanderClock = Math.random() * 1000;
   private bodyGraphics = new Graphics();
   private highlightGraphics = new Graphics();
   private meshRenderer: KoiMeshRenderer | null = null;
@@ -95,7 +97,7 @@ export class KoiEntity {
     this.y = y;
     this.angle = angle;
     this.targetAngle = angle;
-    this.baseSpeed = 30 + Math.random() * 17;
+    this.baseSpeed = 15 + Math.random() * 9;
     this.speed = this.baseSpeed;
     this.depth = 0.55 + Math.random() * 0.4;
     this.targetDepth = this.depth;
@@ -170,7 +172,7 @@ export class KoiEntity {
   }
 
   private updateDimensions(): void {
-    const scale = (0.58 + this.record.growth * 0.56) * (0.94 + 0.12 * this.genome.traits.body);
+    const scale = koiScale(this.record.growth) * (0.94 + 0.12 * this.genome.traits.body);
     this.bodyLength = 82 * scale;
     this.maxHalfWidth = 14.5 * scale;
   }
@@ -195,39 +197,52 @@ export class KoiEntity {
     return false;
   }
 
+  /** A slowly changing turn, left and right, made of two waves that never line up the same way twice. */
+  wanderBend(dt: number): number {
+    this.wanderClock += dt;
+    return 0.34 * Math.sin(this.wanderClock * 0.13) + 0.24 * Math.sin(this.wanderClock * 0.31 + 1.7);
+  }
+
   stepPhysics(dt: number): void {
     if (this.spawnFlash > 0) {
       this.spawnFlash = Math.max(0, this.spawnFlash - dt);
     }
 
     const swim = this.swim;
-    const hurried = this.interestPoint !== null;
+    // Food is worth hurrying for; a ripple only draws a slow, curious look.
+    const eager = this.interestPoint ? clamp(this.interestPoint.strength / 1.3, 0, 1) ** 1.6 : 0;
 
     // The turn builds up and dies away; it never starts or stops at once.
     const diff = angleDiff(this.angle, this.targetAngle);
-    const maxTurn = hurried ? 2.3 : 1.35;
-    const wantedTurn = clamp(diff * 2.6, -maxTurn, maxTurn);
-    this.turnVelocity += (wantedTurn - this.turnVelocity) * (1 - Math.exp(-dt * 4.5));
+    const maxTurn = lerp(this.gait === 'rest' ? 0.16 : 0.5, 2.2, eager);
+    const wantedTurn = clamp(diff * lerp(0.9, 2.6, eager), -maxTurn, maxTurn);
+    this.turnVelocity += (wantedTurn - this.turnVelocity) * (1 - Math.exp(-dt * lerp(1.5, 4.5, eager)));
 
-    // A few beats of the tail, then a glide.
+    // A few unhurried beats of the tail, then a long glide, and now and then a rest.
     this.gaitTimer -= dt;
     if (this.gaitTimer <= 0) {
-      this.gliding = !this.gliding;
-      this.gaitTimer = this.gliding ? 0.8 + Math.random() * 1.5 : 1.8 + Math.random() * 2.6;
+      if (this.gait === 'swim') {
+        this.gait = Math.random() < 0.16 ? 'rest' : 'glide';
+        this.gaitTimer = this.gait === 'rest' ? 6 + Math.random() * 7 : 2.6 + Math.random() * 3.2;
+      } else {
+        this.gait = 'swim';
+        this.gaitTimer = 4.5 + Math.random() * 5;
+      }
     }
-    const gliding = this.gliding && !hurried && Math.abs(diff) < 0.7;
-    const cruising = hurried ? this.baseSpeed * (1.28 + (this.interestPoint?.strength ?? 0) * 0.25) : this.baseSpeed * 1.12;
-    if (gliding) this.speed += (this.baseSpeed * 0.42 - this.speed) * (1 - Math.exp(-dt * 0.7));
-    // Slows into a sharp turn, or it would circle a pellet it cannot reach.
-    else this.speed += (cruising * (1 - 0.6 * Math.min(1, Math.abs(diff) / 1.5)) - this.speed) * (1 - Math.exp(-dt * 1.7));
-    swim.effort += ((gliding ? 0 : hurried ? 1 : 0.85) - swim.effort) * (1 - Math.exp(-dt * 3));
+    // A fish that has to come about works its tail.
+    const gait = eager > 0.2 || Math.abs(diff) > 1.1 ? 'swim' : this.gait;
+    const cruising = lerp(this.baseSpeed * 1.2, 50, eager) * (1 - 0.55 * Math.min(1, Math.abs(diff) / 1.5));
+    const wantedSpeed = gait === 'swim' ? cruising : this.baseSpeed * (gait === 'glide' ? 0.55 : 0.14);
+    this.speed += (wantedSpeed - this.speed) * (1 - Math.exp(-dt * (gait === 'swim' ? lerp(0.8, 1.9, eager) : 0.4)));
+    const wantedEffort = gait === 'swim' ? lerp(0.66, 1, eager) : 0;
+    swim.effort += (wantedEffort - swim.effort) * (1 - Math.exp(-dt * lerp(1.3, 3, eager)));
 
-    // One beat carries the fish one stride, whatever its size.
-    const beats = clamp(this.speed / (KOI_STRIDE * this.bodyLength), 0.45, 1.9);
-    this.swimPhase += (gliding ? 0.45 : beats) * dt * Math.PI * 2;
+    // One beat carries the fish one stride, whatever its size, so big fish beat slowly.
+    const beats = clamp(this.speed / (KOI_STRIDE * this.bodyLength), 0.2, 1.7);
+    this.swimPhase += lerp(0.2, beats, clamp(swim.effort * 1.6, 0, 1)) * dt * Math.PI * 2;
     swim.phase = this.swimPhase / (Math.PI * 2);
-    const wantedCurl = clamp(-this.turnVelocity / (KOI_TURN_PER_BEAT * 1.15), -1.15, 1.15);
-    swim.turn += (wantedCurl - swim.turn) * (1 - Math.exp(-dt * 7));
+    const wantedCurl = clamp(-this.turnVelocity / (KOI_TURN_PER_BEAT * Math.max(0.42, beats)), -1.1, 1.1);
+    swim.turn += (wantedCurl - swim.turn) * (1 - Math.exp(-dt * lerp(2.5, 7, eager)));
 
     // Turn about the middle of the body, then move ahead.
     const arm = PIVOT * this.bodyLength;
@@ -237,7 +252,7 @@ export class KoiEntity {
     this.x = midX + Math.cos(this.angle) * (arm + this.speed * dt);
     this.y = midY + Math.sin(this.angle) * (arm + this.speed * dt);
 
-    this.depth = lerp(this.depth, this.targetDepth, dt * 0.8);
+    this.depth = lerp(this.depth, this.targetDepth, dt * lerp(0.25, 0.9, eager));
 
     if (this.interestPoint) {
       this.interestPoint.ttl -= dt;

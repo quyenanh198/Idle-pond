@@ -1,6 +1,8 @@
 /** Checks the breeding rules: `npm run test:koi`. */
 import { breedClutch, breedGenome, previewBreedingOdds } from '../src/engine/koi/koiBreeding';
-import { generateRandomGenome, koiScore, makeGenome, upgradeKoiRecord } from '../src/engine/koi/koiGenetics';
+import {
+  ADULT, FULL_GROWN, generateRandomGenome, growByMeal, growByTime, koiLength, koiScore, makeGenome, upgradeKoiRecord,
+} from '../src/engine/koi/koiGenetics';
 import { ALL_PATTERN_TYPES, classify, genesOf, KOI_BREEDS } from '../src/engine/koi/koiVarieties';
 import type { KoiGenome, KoiPatternType, KoiRecord } from '../src/engine/types';
 
@@ -80,6 +82,18 @@ check(
   up.genome.patternType === 'ogon' && up.genome.finLength === 1.2 && ['epic', 'legendary'].includes(up.genome.rarity),
 );
 check('upgrade is stable', upgradeKoiRecord(up) === up && JSON.stringify(upgradeKoiRecord(old)) === JSON.stringify(up));
+
+// Adults keep growing, slower than the young and slower still with age, and time away counts like time spent here.
+const DAY = 86_400_000;
+const days = [0, 1, 7, 30, 365].map((d) => growByTime(ADULT, d * DAY));
+check('adults grow on, ever more slowly', days.every((g, i) => i === 0 || (g > days[i - 1] && g <= FULL_GROWN)),
+  days.map((g) => `${koiLength({ ...up, growth: g })} cm`).join(' '));
+check('young grow faster than adults on food', growByMeal(0.4) - 0.4 > 4 * (growByMeal(ADULT) - ADULT) && growByMeal(1.7) > 1.7);
+check('young do not grow unfed', growByTime(0.5, 30 * DAY) === 0.5);
+let stepped = ADULT;
+for (let i = 0; i < 720; i++) stepped = growByTime(stepped, DAY / 720);
+check('many short visits equal one long one', Math.abs(stepped - days[1]) < 1e-9);
+check('a clock set back does no harm', growByTime(1, -DAY) === 1);
 
 const t0 = performance.now();
 for (let i = 0; i < 200; i++) makeGenome(genesOf('sanke'), up.genome.traits, false, i, 1);
