@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { createRng, lerp } from '../utils/random';
+import { LOTUS_CLUSTERS } from '../layout/pondLayout';
 
 export interface LotusPadAnchor {
   id: number;
@@ -30,39 +31,6 @@ interface LotusPadItem {
   container: Graphics;
   flowerGfx: Graphics | null;
 }
-
-// Primary lush clusters in top-left and bottom-right corners (matching reference art)
-const CLUSTER_SPOTS: Array<{
-  nx: number;
-  ny: number;
-  r: number;
-  flower?: 'pink' | 'white' | 'blush' | 'bud';
-}> = [
-  // Top-left hero lotus cluster
-  { nx: 0.12, ny: 0.18, r: 44, flower: 'pink' },
-  { nx: 0.18, ny: 0.14, r: 34 },
-  { nx: 0.08, ny: 0.25, r: 36, flower: 'bud' },
-  { nx: 0.05, ny: 0.16, r: 28 },
-  // Bottom-right hero lotus cluster
-  { nx: 0.88, ny: 0.82, r: 46, flower: 'pink' },
-  { nx: 0.92, ny: 0.72, r: 34 },
-  { nx: 0.81, ny: 0.87, r: 36, flower: 'bud' },
-  { nx: 0.86, ny: 0.74, r: 28 },
-  // Additional gentle edge pads (unlockable / default)
-  { nx: 0.15, ny: 0.28, r: 26 },
-  { nx: 0.79, ny: 0.79, r: 24 },
-  { nx: 0.23, ny: 0.11, r: 28, flower: 'blush' },
-  { nx: 0.94, ny: 0.88, r: 30, flower: 'white' },
-  // Extra purchasable spots
-  { nx: 0.28, ny: 0.09, r: 34, flower: 'pink' },
-  { nx: 0.72, ny: 0.91, r: 34, flower: 'blush' },
-  { nx: 0.07, ny: 0.62, r: 32, flower: 'white' },
-  { nx: 0.93, ny: 0.42, r: 32, flower: 'pink' },
-  { nx: 0.36, ny: 0.11, r: 28 },
-  { nx: 0.64, ny: 0.89, r: 29 },
-  { nx: 0.19, ny: 0.9, r: 32, flower: 'pink' },
-  { nx: 0.81, ny: 0.14, r: 30, flower: 'bud' },
-];
 
 /**
  * Layer 5 (flora) — Upgraded reference-matched lotus clusters with
@@ -98,7 +66,7 @@ export class LotusLayer {
   }
 
   setCount(count: number): void {
-    this.targetCount = Math.max(4, Math.min(CLUSTER_SPOTS.length, count));
+    this.targetCount = Math.max(4, Math.min(LOTUS_CLUSTERS.length, count));
 
     while (this.pads.length > this.targetCount) {
       const removed = this.pads.pop()!;
@@ -112,7 +80,7 @@ export class LotusLayer {
 
     while (this.pads.length < this.targetCount) {
       const idx = this.pads.length;
-      const spot = CLUSTER_SPOTS[idx];
+      const spot = LOTUS_CLUSTERS[idx];
       const rng = createRng(8820 + idx * 149);
       const scaleFactor = Math.min(1.18, Math.max(0.78, Math.min(this.width, this.height) / 720));
       const radius = spot.r * (0.94 + rng() * 0.14) * scaleFactor;

@@ -1,5 +1,6 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 import { createRng } from '../utils/random';
+import { SHALLOW_ZONES } from '../layout/pondLayout';
 
 /**
  * Layer 0 — Stylized Semi-Realistic Riverbed matching reference art.
@@ -75,22 +76,17 @@ export class RiverbedLayer {
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Sunlit turquoise-jade shallow shelves (top-right & bottom-left + subtle bottom edge)
-    const shallows = [
-      { x: w * 0.89, y: h * 0.08, r: Math.max(w, h) * 0.36, a: 0.92 },
-      { x: w * 0.96, y: h * 0.24, r: Math.max(w, h) * 0.24, a: 0.72 },
-      { x: w * 0.11, y: h * 0.9, r: Math.max(w, h) * 0.34, a: 0.92 },
-      { x: w * 0.03, y: h * 0.72, r: Math.max(w, h) * 0.24, a: 0.75 },
-      { x: w * 0.35, y: h * 0.94, r: Math.max(w, h) * 0.18, a: 0.38 },
-      { x: w * 0.68, y: h * 0.06, r: Math.max(w, h) * 0.17, a: 0.36 },
-      { x: w * 0.18, y: h * 0.22, r: Math.max(w, h) * 0.2, a: 0.34 },
-    ];
-
-    for (const s of shallows) {
-      const grad = ctx.createRadialGradient(s.x, s.y, s.r * 0.06, s.x, s.y, s.r);
-      grad.addColorStop(0, `rgba(116, 198, 174, ${0.58 * s.a})`);
-      grad.addColorStop(0.28, `rgba(62, 152, 142, ${0.46 * s.a})`);
-      grad.addColorStop(0.62, `rgba(26, 108, 108, ${0.28 * s.a})`);
+    // 2. Sunlit turquoise-jade shallow shelves from shared pond layout
+    const maxDim = Math.max(w, h);
+    for (const zone of SHALLOW_ZONES) {
+      const sx = w * zone.nx;
+      const sy = h * zone.ny;
+      const sr = maxDim * zone.radiusRatio;
+      const a = zone.intensity;
+      const grad = ctx.createRadialGradient(sx, sy, sr * 0.06, sx, sy, sr);
+      grad.addColorStop(0, `rgba(116, 198, 174, ${0.58 * a})`);
+      grad.addColorStop(0.28, `rgba(62, 152, 142, ${0.46 * a})`);
+      grad.addColorStop(0.62, `rgba(26, 108, 108, ${0.28 * a})`);
       grad.addColorStop(1, 'rgba(6, 56, 68, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);

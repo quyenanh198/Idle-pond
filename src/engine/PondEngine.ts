@@ -81,6 +81,7 @@ export class PondEngine {
   private ambientRippleTimer = 1.6;
 
   private hostEl: HTMLElement | null = null;
+  private resizeTimer: number | null = null;
   private handleResizeBound: () => void;
   private handlePointerDownBound: (e: PointerEvent) => void;
   private handlePointerMoveBound: (e: PointerEvent) => void;
@@ -304,19 +305,26 @@ export class PondEngine {
 
   private handleResize(): void {
     if (!this.initialized || this.destroyed) return;
-    this.width = this.app.screen.width;
-    this.height = this.app.screen.height;
-    this.riverbedLayerObj.resize(this.width, this.height);
-    this.causticsLayerObj.resize(this.width, this.height);
-    this.waterSurfaceLayerObj.resize(this.width, this.height);
-    this.koiManager.resize(this.width, this.height);
-    this.lotusLayer.resize(this.width, this.height);
-    this.turtleManager.resize(this.width, this.height);
-    this.frogManager.resize(this.width, this.height);
-    this.butterflyManager.resize(this.width, this.height);
-    this.weatherLayer.resize(this.width, this.height);
-    this.shorelineLayer.resize(this.width, this.height);
-    this.lightingLayerObj.resize(this.width, this.height);
+    if (this.resizeTimer !== null) {
+      window.clearTimeout(this.resizeTimer);
+    }
+    this.resizeTimer = window.setTimeout(() => {
+      this.resizeTimer = null;
+      if (!this.initialized || this.destroyed) return;
+      this.width = this.app.screen.width;
+      this.height = this.app.screen.height;
+      this.riverbedLayerObj.resize(this.width, this.height);
+      this.causticsLayerObj.resize(this.width, this.height);
+      this.waterSurfaceLayerObj.resize(this.width, this.height);
+      this.koiManager.resize(this.width, this.height);
+      this.lotusLayer.resize(this.width, this.height);
+      this.turtleManager.resize(this.width, this.height);
+      this.frogManager.resize(this.width, this.height);
+      this.butterflyManager.resize(this.width, this.height);
+      this.weatherLayer.resize(this.width, this.height);
+      this.shorelineLayer.resize(this.width, this.height);
+      this.lightingLayerObj.resize(this.width, this.height);
+    }, 120);
   }
 
   private update(): void {
@@ -406,6 +414,10 @@ export class PondEngine {
 
   destroy(): void {
     this.destroyed = true;
+    if (this.resizeTimer !== null) {
+      window.clearTimeout(this.resizeTimer);
+      this.resizeTimer = null;
+    }
     if (this.initialized) {
       this.app.ticker.remove(this.update, this);
       this.app.canvas.removeEventListener(
