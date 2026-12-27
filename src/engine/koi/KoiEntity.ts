@@ -668,15 +668,20 @@ export class KoiEntity {
       });
     }
 
-    // Curling koi barbels (whiskers)
-    const wLen = this.maxHalfWidth * 0.46;
+    // Curling koi barbels (whiskers) anchored flush on the snout rim in both Mesh & Graphics modes
+    const barbelOffset = this.meshRenderer
+      ? this.bodyLength * KOI_SNOUT_UV_PAD * 0.55
+      : this.maxHalfWidth * 0.48;
+    const barbelX = head.x + headN.tx * barbelOffset;
+    const barbelY = head.y + headN.ty * barbelOffset;
+    const wLen = this.maxHalfWidth * 0.44;
     for (const side of [-1, 1]) {
-      hi.moveTo(snoutX + headN.nx * 2.1 * side, snoutY + headN.ny * 2.1 * side)
+      hi.moveTo(barbelX + headN.nx * 2.0 * side, barbelY + headN.ny * 2.0 * side)
         .quadraticCurveTo(
-          snoutX + headN.tx * wLen * 0.55 + headN.nx * wLen * 0.9 * side,
-          snoutY + headN.ty * wLen * 0.55 + headN.ny * wLen * 0.9 * side,
-          snoutX + headN.tx * wLen * 0.2 + headN.nx * wLen * 1.2 * side,
-          snoutY + headN.ty * wLen * 0.2 + headN.ny * wLen * 1.2 * side,
+          barbelX + headN.tx * wLen * 0.5 + headN.nx * wLen * 0.85 * side,
+          barbelY + headN.ty * wLen * 0.5 + headN.ny * wLen * 0.85 * side,
+          barbelX + headN.tx * wLen * 0.16 + headN.nx * wLen * 1.15 * side,
+          barbelY + headN.ty * wLen * 0.16 + headN.ny * wLen * 1.15 * side,
         )
         .stroke({ color: this.genome.baseColor, alpha: 0.72, width: 1.05 });
     }

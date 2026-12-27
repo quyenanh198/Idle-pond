@@ -50,18 +50,47 @@ export class KoiManager {
       }
     }
 
+    // Aspect-aware jittered grid distribution so 18 koi start separated on both portrait & landscape
+    const pendingCount = records.filter((r) => !existingMap.has(r.id)).length;
+    const marginX = Math.min(72, this.width * 0.14);
+    const marginY = Math.min(96, this.height * 0.14);
+    const usableW = Math.max(120, this.width - marginX * 2);
+    const usableH = Math.max(120, this.height - marginY * 2);
+    const aspect = usableW / usableH;
+    const totalGrid = Math.max(1, pendingCount);
+    const cols = Math.max(1, Math.round(Math.sqrt(totalGrid * aspect)));
+    const rows = Math.max(1, Math.ceil(totalGrid / cols));
+    const cellW = usableW / cols;
+    const cellH = usableH / rows;
+    let spawnIdx = 0;
+
     // Add or update koi
-    records.forEach((rec, index) => {
+    records.forEach((rec) => {
       const existing = existingMap.get(rec.id);
       if (existing) {
         existing.updateRecord(rec);
         existing.selected = existing.id === this.selectedId;
       } else {
-        const angle = (index / Math.max(1, records.length)) * Math.PI * 2 + Math.random() * 0.5;
-        const spread = Math.min(this.width, this.height) * 0.28;
-        const x = this.width * 0.5 + Math.cos(angle) * spread * (0.4 + Math.random() * 0.6);
-        const y = this.height * 0.5 + Math.sin(angle) * spread * (0.4 + Math.random() * 0.6);
+        const col = spawnIdx % cols;
+        const row = Math.floor(spawnIdx / cols);
+        const jitterX = (Math.random() - 0.5) * cellW * 0.42;
+        const jitterY = (Math.random() - 0.5) * cellH * 0.42;
+        const x = clamp(
+          marginX + cellW * (col + 0.5) + jitterX,
+          marginX * 0.6,
+          this.width - marginX * 0.6,
+        );
+        const y = clamp(
+          marginY + cellH * (row + 0.5) + jitterY,
+          marginY * 0.6,
+          this.height - marginY * 0.6,
+        );
+        spawnIdx++;
+
         const entity = new KoiEntity(rec, x, y, Math.random() * Math.PI * 2);
+        // Stagger initial depth planes gently so fish naturally layer in 3D water
+        entity.depth = 0.5 + ((spawnIdx * 37) % 100) / 220;
+        entity.targetDepth = entity.depth;
         entity.selected = entity.id === this.selectedId;
         if (flashNewIds?.has(rec.id)) {
           entity.triggerBirthFlash();
@@ -71,6 +100,26 @@ export class KoiManager {
         this.entities.push(entity);
       }
     });
+  }
+
+  /**
+   * Counts same-depth koi pairs whose head circles overlap (for G5 benchmark audit).
+   */
+  countHeadOverlaps(): number {
+    let overlaps = 0;
+    for (let i = 0; i < this.entities.length; i++) {
+      const a = this.entities[i];
+      const ra = 14.5 * (0.58 + a.record.growth * 0.56);
+      for (let j = i + 1; j < this.entities.length; j++) {
+        const b = this.entities[j];
+        if (Math.abs(a.depth - b.depth) > 0.25) continue;
+        const rb = 14.5 * (0.58 + b.record.growth * 0.56);
+        if (Math.hypot(a.x - b.x, a.y - b.y) < ra + rb) {
+          overlaps++;
+        }
+      }
+    }
+    return overlaps;
   }
 
   /**
