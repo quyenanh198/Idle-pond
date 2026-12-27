@@ -2,6 +2,7 @@ import { Application, Container } from 'pixi.js';
 import { RiverbedLayer } from './layers/RiverbedLayer';
 import { CausticsLayer } from './layers/CausticsLayer';
 import { WaterSurfaceLayer } from './layers/WaterSurfaceLayer';
+import { LightingLayer } from './layers/LightingLayer';
 import { KoiManager } from './koi/KoiManager';
 import { createStarterKoiList } from './koi/koiGenetics';
 import { LotusLayer } from './ecosystem/LotusLayer';
@@ -9,6 +10,7 @@ import { TurtleManager } from './ecosystem/TurtleEntity';
 import { FrogManager } from './ecosystem/FrogEntity';
 import { ButterflyManager } from './ecosystem/ButterflyEntity';
 import { FoodManager } from './ecosystem/FoodManager';
+import { WeatherLayer } from './ecosystem/WeatherLayer';
 import type {
   ActiveTool,
   KoiRecord,
@@ -41,7 +43,7 @@ export class PondEngine {
   readonly waterSurfaceLayerObj = new WaterSurfaceLayer();
   readonly floatingLayer = new Container();
   readonly airborneLayer = new Container();
-  readonly lightingLayer = new Container();
+  readonly lightingLayerObj = new LightingLayer();
 
   readonly koiManager: KoiManager;
   readonly lotusLayer: LotusLayer;
@@ -49,6 +51,7 @@ export class PondEngine {
   readonly frogManager: FrogManager;
   readonly butterflyManager: ButterflyManager;
   readonly foodManager: FoodManager;
+  readonly weatherLayer: WeatherLayer;
 
   private callbacks: PondEngineCallbacks = {};
 
@@ -77,7 +80,6 @@ export class PondEngine {
     this.underwaterLayer.label = 'underwater-layer';
     this.floatingLayer.label = 'floating-layer';
     this.airborneLayer.label = 'airborne-layer';
-    this.lightingLayer.label = 'lighting-layer';
 
     this.koiManager = new KoiManager(this.shadowLayer, this.underwaterLayer);
     this.lotusLayer = new LotusLayer(this.shadowLayer, this.floatingLayer);
@@ -85,6 +87,7 @@ export class PondEngine {
     this.frogManager = new FrogManager(this.floatingLayer);
     this.butterflyManager = new ButterflyManager(this.airborneLayer);
     this.foodManager = new FoodManager(this.floatingLayer);
+    this.weatherLayer = new WeatherLayer(this.airborneLayer);
 
     this.handleResizeBound = this.handleResize.bind(this);
     this.handlePointerDownBound = this.onPointerDown.bind(this);
@@ -125,7 +128,7 @@ export class PondEngine {
       this.waterSurfaceLayerObj.container,
       this.floatingLayer,
       this.airborneLayer,
-      this.lightingLayer,
+      this.lightingLayerObj.container,
     );
 
     this.width = this.app.screen.width;
@@ -138,6 +141,8 @@ export class PondEngine {
     this.turtleManager.resize(this.width, this.height);
     this.frogManager.resize(this.width, this.height);
     this.butterflyManager.resize(this.width, this.height);
+    this.weatherLayer.resize(this.width, this.height);
+    this.lightingLayerObj.resize(this.width, this.height);
 
     this.koiManager.syncRecords(createStarterKoiList());
     this.setDecorCounts({
@@ -169,10 +174,13 @@ export class PondEngine {
     this.timeOfDay = timeOfDay;
     this.causticsLayerObj.setTimeOfDay(timeOfDay);
     this.waterSurfaceLayerObj.setTimeOfDay(timeOfDay);
+    this.lightingLayerObj.setTimeOfDay(timeOfDay);
+    this.weatherLayer.setTimeOfDay(timeOfDay);
   }
 
   setWeather(weather: WeatherMode): void {
     this.weather = weather;
+    this.weatherLayer.setWeather(weather);
   }
 
   setTimeScale(scale: number): void {
@@ -283,6 +291,8 @@ export class PondEngine {
     this.turtleManager.resize(this.width, this.height);
     this.frogManager.resize(this.width, this.height);
     this.butterflyManager.resize(this.width, this.height);
+    this.weatherLayer.resize(this.width, this.height);
+    this.lightingLayerObj.resize(this.width, this.height);
   }
 
   private update(): void {
@@ -341,6 +351,10 @@ export class PondEngine {
         },
       );
       this.butterflyManager.update(dt, this.lotusLayer.getFlowerAnchors());
+      this.weatherLayer.update(dt, (rx, ry, st, tint) =>
+        this.spawnRipple(rx, ry, st, tint),
+      );
+      this.lightingLayerObj.update(dt);
 
       // Gentle occasional ambient breeze ripples
       this.ambientRippleTimer -= dt;
@@ -377,6 +391,8 @@ export class PondEngine {
       this.frogManager.destroy();
       this.butterflyManager.destroy();
       this.foodManager.destroy();
+      this.weatherLayer.destroy();
+      this.lightingLayerObj.destroy();
       this.riverbedLayerObj.destroy();
       this.causticsLayerObj.destroy();
       this.waterSurfaceLayerObj.destroy();

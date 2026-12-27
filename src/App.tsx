@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Eye } from 'lucide-react';
 import { PondEngine } from './engine/PondEngine';
+import { SoundscapeEngine } from './audio/SoundscapeEngine';
 import { usePondStore } from './store/usePondStore';
 import { TopBar } from './components/TopBar';
 import { BottomDock } from './components/BottomDock';
@@ -8,10 +9,12 @@ import { KoiInspectDrawer } from './components/KoiInspectDrawer';
 import { ShopModal } from './components/ShopModal';
 import { BreedingModal } from './components/BreedingModal';
 import { FishCollectionModal } from './components/FishCollectionModal';
+import { AudioPopover } from './components/AudioPopover';
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<PondEngine | null>(null);
+  const audioRef = useRef<SoundscapeEngine | null>(null);
 
   const koiList = usePondStore((s) => s.koiList);
   const decor = usePondStore((s) => s.decor);
@@ -19,6 +22,7 @@ export default function App() {
   const activeTool = usePondStore((s) => s.activeTool);
   const timeOfDay = usePondStore((s) => s.timeOfDay);
   const weather = usePondStore((s) => s.weather);
+  const audio = usePondStore((s) => s.audio);
   const zenMode = usePondStore((s) => s.zenMode);
   const photoMode = usePondStore((s) => s.photoMode);
   const photoTimeScale = usePondStore((s) => s.photoTimeScale);
@@ -26,10 +30,21 @@ export default function App() {
   const toggleZenMode = usePondStore((s) => s.toggleZenMode);
   const clearLastHatched = usePondStore((s) => s.clearLastHatched);
 
-  // Mount PondEngine once
+  // Mount PondEngine & SoundscapeEngine once
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    const soundscape = new SoundscapeEngine();
+    audioRef.current = soundscape;
+    const initAudioState = usePondStore.getState();
+    soundscape.setVolumes(initAudioState.audio);
+    soundscape.setWeather(initAudioState.weather);
+
+    const unlockAudio = () => {
+      soundscape.unlock();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
 
     const engine = new PondEngine();
     engineRef.current = engine;
@@ -51,6 +66,14 @@ export default function App() {
         usePondStore.getState().addDew(earned);
         return earned;
       },
+      onWaterPlop: (strength) => {
+        soundscape.unlock();
+        soundscape.playWaterPlop(strength);
+      },
+      onFrogSplash: () => {
+        soundscape.unlock();
+        soundscape.playFrogSplash();
+      },
     });
 
     void engine.init(container).then(() => {
@@ -63,8 +86,11 @@ export default function App() {
     });
 
     return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
       engine.destroy();
+      soundscape.destroy();
       engineRef.current = null;
+      audioRef.current = null;
     };
   }, []);
 
@@ -98,11 +124,21 @@ export default function App() {
 
   useEffect(() => {
     engineRef.current?.setWeather(weather);
+    audioRef.current?.setWeather(weather);
   }, [weather]);
+
+  useEffect(() => {
+    audioRef.current?.setVolumes(audio);
+  }, [audio]);
 
   useEffect(() => {
     engineRef.current?.setTimeScale(photoMode ? photoTimeScale : 1);
   }, [photoMode, photoTimeScale]);
+
+  const playChime = () => {
+    audioRef.current?.unlock();
+    audioRef.current?.playZenChime();
+  };
 
   return (
     <div className="relative w-full h-full overflow-hidden">
@@ -118,9 +154,10 @@ export default function App() {
           <TopBar />
           <KoiInspectDrawer />
           <BottomDock />
-          <ShopModal />
-          <BreedingModal />
+          <ShopModal onPurchaseChime={playChime} />
+          <BreedingModal onBreedSuccess={playChime} />
           <FishCollectionModal />
+          <AudioPopover onTestChime={playChime} />
         </>
       )}
 
